@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="ข้อมูลลมและอากาศรายชั่วโมงของสนามบิน จากข้อมูลตรวจวัดจริง ครบทุกตารางเหมือนรายงาน Excel">
 <title>ลมสนามบิน</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
@@ -154,6 +156,10 @@ dl.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin
 dl.facts dt { color: var(--muted); }
 dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .loading { color: var(--muted); }
+.map { height: 320px; border-radius: 8px; border: 1px solid var(--line); z-index: 0; }
+.map-key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .84rem; color: var(--muted); }
+.map-key span { display: inline-flex; align-items: center; gap: 6px; }
+.map-key i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px #0004; }
 </style>
 </head>
 <body>
@@ -329,6 +335,30 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     el("line", { x1: L, x2: W - Rr, y1: B, y2: B, stroke: "var(--line)" }, svg);
   }
 
+  function drawMap() {
+    const box = $("map");
+    if (!window.L) { box.innerHTML = '<p class="hint" style="padding:12px">โหลดแผนที่ไม่สำเร็จ</p>'; return; }
+    const fact = k => (ST.facts.find(r => r[0] === k) || [])[1];
+    const oscar = [Number(fact("Latitude (°, WGS84)")), Number(fact("Longitude (°, WGS84)"))];
+    const m = String(fact("Meteostat station coordinates") || "").match(/([\d.]+)\s*N,\s*([\d.]+)\s*E/);
+    const meteo = m ? [Number(m[1]), Number(m[2])] : null;
+    const map = L.map(box, { scrollWheelZoom: false });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    const pts = [];
+    if (isFinite(oscar[0])) {
+      L.circleMarker(oscar, { radius: 8, color: "#ffffff", weight: 2, fillColor: "#0e6b74", fillOpacity: 1 }).addTo(map)
+        .bindTooltip(`WMO OSCAR · ${oscar[0].toFixed(4)}, ${oscar[1].toFixed(4)}`); pts.push(oscar);
+    }
+    if (meteo) {
+      L.circleMarker(meteo, { radius: 7, color: "#ffffff", weight: 2, fillColor: "#c27a00", fillOpacity: 1 }).addTo(map)
+        .bindTooltip(`Meteostat · ${meteo[0].toFixed(4)}, ${meteo[1].toFixed(4)}`); pts.push(meteo);
+    }
+    if (pts.length > 1) map.fitBounds(pts, { padding: [60, 60], maxZoom: 14 }); else map.setView(pts[0] || [8.1, 98.6], 13);
+    L.control.scale({ imperial: false }).addTo(map);
+  }
+
   // ------------------------------------------------------------------ views
   let D, ST, WMO;
   const V = {};
@@ -348,6 +378,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
       ${cov < 0.8 ? `<p class="notice">สถานีนี้มีข้อมูลวัดจริงเพียง ${pct(cov, 0)} ของชั่วโมงทั้งหมด และแทบไม่มีข้อมูลหลังวันที่ 10 พ.ย. ตัวเลขทั้งช่วงจึงสะท้อนช่วง 15 ต.ค. – 10 พ.ย. เป็นหลัก</p>` : ""}
       <div class="two">
         <section class="panel"><h2>Wind rose</h2><p class="sub">ร้อยละของชั่วโมงที่วัดจริงทั้งหมด แยกตามทิศที่ลมพัดมาและช่วงความเร็ว</p><div class="rose" id="rose"></div>${roseLegend()}</section>
+        <div class="stack">
         <section class="panel"><h2>ความครอบคลุมของข้อมูลลม</h2>
           <div class="cover"><span>มีข้อมูลวัดจริง <b class="num">${s.observed}</b> จาก <span class="num">${s.hours}</span> ชั่วโมง</span><div class="cover-bar"><i style="width:${(cov * 100).toFixed(1)}%"></i></div></div>
           <dl class="facts">
@@ -358,6 +389,12 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
           </dl>
           <p class="hint">รายละเอียดแต่ละหมวดอยู่ในแท็บด้านบน ตารางรายชั่วโมงและรายวันดาวน์โหลดเป็นไฟล์ CSV ได้</p>
         </section>
+        <section class="panel"><h2>ที่ตั้งสถานี</h2>
+        <div class="map" id="map" role="img" aria-label="แผนที่ที่ตั้งสถานีตรวจอากาศ"></div>
+        <div class="map-key"><span><i style="background:#0e6b74"></i>ตำแหน่งสถานีตาม WMO OSCAR</span><span><i style="background:#c27a00"></i>พิกัดสถานีใน Meteostat (ปัดเป็นลิปดา)</span></div>
+        <p class="hint">แผนที่ © ผู้ร่วมสร้าง OpenStreetMap ตำแหน่งเครื่องวัดจริงยังไม่ได้ยืนยัน ค่าลมเป็นของสถานีสนามบิน ไม่ใช่ของพื้นที่โครงการใกล้เคียง</p>
+      </section>
+        </div>
       </div>
       <section class="panel"><h2>ความเร็วลมรายชั่วโมง</h2>
         <div class="chart-box"><svg id="ch" viewBox="0 0 1000 300" role="img" aria-label="กราฟความเร็วลมรายชั่วโมง"></svg></div>
@@ -365,6 +402,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
         <div class="key"><span><i class="ln"></i>วัดจริง</span><span><i class="ln dash"></i>ค่าจากแบบจำลอง เฉพาะชั่วโมงที่ไม่มีรายงาน (ไม่ใช้คิดสถิติ)</span><span><i class="bx"></i>สัดส่วนชั่วโมงที่ไม่มีรายงานในวันนั้น</span></div>
       </section>`;
     $("rose").appendChild(roseSvg(ST, Math.ceil(mx / 5) * 5, D.sectors));
+    drawMap();
     const H = ST.hourly, obs = H.map(h => h[9] !== "MISSING" ? h[8] : null), mod = H.map(h => isNum(h[26]) ? h[26] / 3.6 : null);
     lineChart($("ch"), H, obs, mod, "m/s", $("ro"), i => { const h = H[i];
       return h[9] === "MISSING" ? "ไม่มีรายงาน" + (isNum(mod[i]) ? ` · แบบจำลอง ${f(mod[i])} m/s` : "")
