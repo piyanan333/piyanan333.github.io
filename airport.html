@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="ทิศทางและความเร็วลมรายชั่วโมงของสนามบิน จากข้อมูลตรวจวัดจริง">
+<meta name="description" content="ข้อมูลลมและอากาศรายชั่วโมงของสนามบิน จากข้อมูลตรวจวัดจริง ครบทุกตารางเหมือนรายงาน Excel">
 <title>ลมสนามบิน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: two station sheets side by side (numbers + wind rose), then a full-width hourly record with coverage strip, then sources. */
+/* Layout: station header, sticky tab bar mirroring the Excel sheets, one panel per tab (tiles → chart → tables → notes). */
 :root {
   --bg: #f3f5f4;
   --panel: #ffffff;
@@ -24,6 +24,10 @@
   --miss: #e9d9bf;
   --warn: #9a5a00;
   --warn-soft: #fbefd9;
+  --ok: #1f7a4a;
+  --ok-soft: #dcefe3;
+  --bad: #a4302a;
+  --bad-soft: #f6dcd9;
   --c1: #c4e2e3; --c2: #86c1c4; --c3: #4a9ca2; --c4: #1d7480; --c5: #0b4a54;
   --font-body: "IBM Plex Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
   --font-num: "IBM Plex Mono", Consolas, "Courier New", monospace;
@@ -34,7 +38,7 @@
   :root:not([data-theme="light"]) {
     --bg: #111a1c; --panel: #192427; --ink: #e3ecec; --muted: #93a6a9; --line: #2c3c40; --grid: #22302f;
     --accent: #4fb8c1; --accent-soft: #1d3a3e; --accent-ink: #0c1a1c; --model: #6d7b7e; --miss: #3d3322;
-    --warn: #f0b45a; --warn-soft: #3a2c14;
+    --warn: #f0b45a; --warn-soft: #3a2c14; --ok: #6fcf97; --ok-soft: #173826; --bad: #f08a80; --bad-soft: #3d1f1c;
     --c1: #1f4a4e; --c2: #2f7177; --c3: #4c9aa0; --c4: #7cc3c7; --c5: #c3e8e9;
     color-scheme: dark;
   }
@@ -42,7 +46,7 @@
 :root[data-theme="dark"] {
   --bg: #111a1c; --panel: #192427; --ink: #e3ecec; --muted: #93a6a9; --line: #2c3c40; --grid: #22302f;
   --accent: #4fb8c1; --accent-soft: #1d3a3e; --accent-ink: #0c1a1c; --model: #6d7b7e; --miss: #3d3322;
-  --warn: #f0b45a; --warn-soft: #3a2c14;
+  --warn: #f0b45a; --warn-soft: #3a2c14; --ok: #6fcf97; --ok-soft: #173826; --bad: #f08a80; --bad-soft: #3d1f1c;
   --c1: #1f4a4e; --c2: #2f7177; --c3: #4c9aa0; --c4: #7cc3c7; --c5: #c3e8e9;
   color-scheme: dark;
 }
@@ -55,68 +59,101 @@ body {
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 20px 48px;
 }
-.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 26px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 20px; }
 h1, h2, h3 { margin: 0; text-wrap: balance; line-height: 1.3; }
 h1 { font-size: 1.75rem; font-weight: 700; }
 h2 { font-size: 1.2rem; font-weight: 600; }
-h3 { font-size: 1.05rem; font-weight: 600; }
+h3 { font-size: 1.02rem; font-weight: 600; }
 p { margin: 0; }
-.sub { color: var(--muted); max-width: 68ch; margin-top: 6px; }
+a { color: var(--accent); }
+.sub { color: var(--muted); max-width: 70ch; margin-top: 4px; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 nav.site { display: flex; gap: 6px; flex-wrap: wrap; font-size: .92rem; }
 nav.site a { color: var(--accent); text-decoration: none; padding: 3px 12px; border-radius: 999px; border: 1.5px solid var(--line); }
 nav.site a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-nav.site a:focus-visible, .seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.back { text-decoration: none; font-size: .92rem; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; min-width: 0; }
-.stations { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
-@media (max-width: 820px) { .stations { grid-template-columns: minmax(0, 1fr); } }
-.st { display: grid; gap: 14px; align-content: start; }
-.st-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.codes { color: var(--muted); font-size: .85rem; }
-.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.fig { display: grid; gap: 0; }
-.fig .k { font-size: .8rem; color: var(--muted); }
-.fig .v { font: 500 1.35rem var(--font-num); font-variant-numeric: tabular-nums; }
-.fig .v small { font-size: .7em; color: var(--muted); }
-.cover { display: grid; gap: 4px; font-size: .85rem; }
+/* tabs */
+.tabs {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  display: flex; gap: 4px; overflow-x: auto; padding-block: 8px; border-bottom: 1.5px solid var(--line);
+  scrollbar-width: thin;
+}
+.tabs button {
+  flex: none; font: 500 .9rem var(--font-body); color: var(--muted); background: transparent;
+  border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer; white-space: nowrap;
+}
+.tabs button:hover { color: var(--ink); background: var(--accent-soft); }
+.tabs button[aria-selected="true"] { color: var(--accent-ink); background: var(--accent); }
+
+.view { display: grid; gap: 18px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; min-width: 0; display: grid; gap: 12px; align-content: start; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); } }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; align-content: start; }
+.tile .k { font-size: .8rem; color: var(--muted); }
+.tile .v { font: 500 1.35rem var(--font-num); font-variant-numeric: tabular-nums; }
+.tile .v small { font-size: .65em; color: var(--muted); }
+.tile .n { font-size: .78rem; color: var(--muted); }
+
+.cover { display: grid; gap: 4px; font-size: .88rem; }
 .cover-bar { height: 8px; border-radius: 99px; background: var(--miss); overflow: hidden; }
 .cover-bar i { display: block; height: 100%; background: var(--accent); }
-.notice { border-radius: 8px; padding: 8px 12px; background: var(--warn-soft); color: var(--warn); font-size: .88rem; }
+.notice { border-radius: 8px; padding: 10px 14px; background: var(--warn-soft); color: var(--warn); font-size: .9rem; }
+
 .rose svg { width: 100%; max-width: 380px; height: auto; display: block; margin: 0 auto; }
 .rose text { font-family: var(--font-num); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .82rem; color: var(--muted); justify-content: center; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
 
-.chart-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; }
-.seg button { font: 500 .9rem var(--font-body); padding: 6px 16px; border: 0; background: var(--panel); color: var(--ink); cursor: pointer; }
-.seg button + button { border-left: 1.5px solid var(--line); }
-.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.chart-box { overflow-x: auto; margin-top: 12px; }
+.chart-box { overflow-x: auto; }
 .chart-box svg { display: block; width: 100%; min-width: 680px; height: auto; }
 .chart-box text { font-family: var(--font-num); }
-.readout { font-size: .88rem; color: var(--muted); min-height: 1.5em; margin-top: 6px; }
+.readout { font-size: .88rem; color: var(--muted); min-height: 1.5em; }
 .readout b { color: var(--ink); font-weight: 500; }
-.key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .84rem; color: var(--muted); margin-top: 8px; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .84rem; color: var(--muted); }
 .key span { display: inline-flex; align-items: center; gap: 6px; }
 .key .ln { width: 20px; height: 0; border-top: 2px solid var(--accent); }
 .key .ln.dash { border-top: 2px dashed var(--model); }
 .key .bx { width: 14px; height: 10px; background: var(--miss); }
+.key .bar { width: 14px; height: 10px; background: var(--c2); }
 
-.notes { display: grid; gap: 10px; font-size: .92rem; }
-.notes ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; max-width: 75ch; }
-.notes a { color: var(--accent); }
-.loading { color: var(--muted); }
+/* tables */
+.tbl { overflow: auto; border: 1px solid var(--line); border-radius: 8px; max-height: 70vh; }
+.tbl.short { max-height: none; }
+table { border-collapse: collapse; width: 100%; font-size: .86rem; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
+th { background: var(--accent-soft); font-weight: 600; position: sticky; top: 0; z-index: 1; text-align: right; white-space: nowrap; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+td { font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.t { font-family: var(--font-body); white-space: normal; min-width: 14rem; text-align: left; }
+td.src { color: var(--muted); font-family: var(--font-body); font-size: .8rem; white-space: normal; min-width: 12rem; text-align: left; }
+.stack { display: grid; gap: 18px; }
+tr.total td { font-weight: 600; background: var(--accent-soft); }
+tr.empty td { color: var(--muted); }
+td.miss { color: var(--muted); }
+.pill { display: inline-block; font: 500 .75rem var(--font-body); border-radius: 999px; padding: 0 9px; }
+.pill.High { background: var(--ok-soft); color: var(--ok); }
+.pill.Medium { background: var(--warn-soft); color: var(--warn); }
+.pill.Low, .pill.None { background: var(--bad-soft); color: var(--bad); }
+.st-OBS { color: var(--ink); } .st-CALM, .st-VRB { color: var(--accent); } .st-MISSING { color: var(--muted); }
 
-.back { color: var(--accent); text-decoration: none; font-size: .92rem; }
-.back:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.one { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 820px) { .one { grid-template-columns: minmax(0, 1fr); } }
+.row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn { font: 500 .88rem var(--font-body); cursor: pointer; border-radius: 8px; padding: 6px 14px; border: 1.5px solid var(--accent); background: transparent; color: var(--accent); }
+.btn:hover { background: var(--accent-soft); }
+.hint { color: var(--muted); font-size: .85rem; }
+
+.notes ul, .notes ol { margin: 0; padding-left: 1.2rem; display: grid; gap: 6px; max-width: 80ch; font-size: .9rem; }
+.notes .en { color: var(--muted); font-size: .85rem; }
 dl.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: .92rem; }
 dl.facts dt { color: var(--muted); }
 dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.loading { color: var(--muted); }
 </style>
 </head>
 <body>
@@ -130,204 +167,391 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   <header>
     <a class="back" href="wind.html">← เลือกสนามบินอื่น</a>
     <h1 id="title">ลมสนามบิน</h1>
-    <p class="sub">ทิศทางและความเร็วลมรายชั่วโมง 15 ต.ค. – 20 พ.ย. 2569 (เวลาไทย) คิดจากชั่วโมงที่ตรวจวัดจริงเท่านั้น</p>
+    <p class="sub" id="subtitle">15 ต.ค. – 20 พ.ย. 2569 · เวลาไทย (UTC+7) · ตัวเลขทุกตัวคิดจากชั่วโมงที่ตรวจวัดจริงเท่านั้น ยกเว้นแท็บฝน</p>
   </header>
 
-  <section class="one">
-    <div id="stations"><p class="loading">กำลังโหลดข้อมูล…</p></div>
-    <div class="panel st" id="rose-box"></div>
-  </section>
-
-  <section class="panel">
-    <div class="chart-head">
-      <div>
-        <h2>ความเร็วลมรายชั่วโมง</h2>
-        <p class="sub">แถบสีอ่อนด้านล่างคือวันที่ไม่มีข้อมูลวัดบางชั่วโมง เลื่อนเมาส์หรือแตะบนกราฟเพื่อดูค่า</p>
-      </div>
-    </div>
-    <div class="chart-box"><svg id="hourly" viewBox="0 0 1000 300" role="img" aria-label="กราฟความเร็วลมรายชั่วโมง"></svg></div>
-    <p class="readout" id="readout">&nbsp;</p>
-    <div class="key">
-      <span><i class="ln"></i>วัดจริง</span>
-      <span><i class="ln dash"></i>ค่าจากแบบจำลอง เฉพาะชั่วโมงที่ไม่มีรายงาน (ไม่ใช้คิดสถิติ)</span>
-      <span><i class="bx"></i>สัดส่วนชั่วโมงที่ไม่มีรายงานในวันนั้น</span>
-    </div>
-  </section>
-
-  <section class="panel notes">
-    <h2>ที่มาของข้อมูลและวิธีคิด</h2>
-    <ul>
-      <li>ข้อมูลรายชั่วโมงจาก <a href="https://meteostat.net" target="_blank" rel="noopener">Meteostat</a> (สัญญาอนุญาต CC BY-NC 4.0) ซึ่งรวบรวมจากรายงาน METAR และ SYNOP ของกรมอุตุนิยมวิทยา ดาวน์โหลดเมื่อ 20 พ.ย. 2569</li>
-      <li>ข้อมูลสถานีจาก <a href="https://oscar.wmo.int/surface/" target="_blank" rel="noopener">WMO OSCAR/Surface</a> · ภูเก็ต WMO 48565 / VTSP · กระบี่ WMO 48563 / VTSG · เครื่องวัดลมสูง 10 m จากพื้น</li>
-      <li>Meteostat เติมชั่วโมงที่ไม่มีรายงานด้วยค่าพยากรณ์ของ MET Norway หน้านี้ตัดค่าเหล่านั้นออกจากสถิติทั้งหมด และแสดงเป็นเส้นประในกราฟเพื่อเทียบเท่านั้น</li>
-      <li>ทิศลมคือทิศที่ลม<b>พัดมาจาก</b> แบ่ง 16 ทิศ · ลมสงบ (calm) คือต่ำกว่า 0.5 m/s · VRB คือลมเบาที่ทิศไม่แน่นอน ไม่มีทิศ · ร้อยละใน wind rose คิดจากชั่วโมงที่วัดจริงทั้งหมด (รวมลมสงบและ VRB)</li>
-      <li>ช่วงข้อมูลสั้นเพียง 37 วันในช่วงเปลี่ยนมรสุม ใช้ดูสภาพลมช่วงนี้ได้ แต่ไม่ใช่สถิติลมทั้งปีหรือค่าลมออกแบบ</li>
-    </ul>
-  </section>
+  <div class="tabs" role="tablist" aria-label="หมวดข้อมูล" id="tabs"></div>
+  <main id="view" class="view"><p class="loading">กำลังโหลดข้อมูล…</p></main>
 </div>
 
 <script>
-
 (() => {
+  // ------------------------------------------------------------------ text
   const NAMES = { "48565": "สนามบินภูเก็ต", "48563": "สนามบินกระบี่" };
-  const TH = { N:"เหนือ", NNE:"เหนือค่อนตะวันออกเฉียงเหนือ", NE:"ตะวันออกเฉียงเหนือ", ENE:"ตะวันออกค่อนเหนือ", E:"ตะวันออก",
+  const TABS = [
+    ["summary", "สรุป"], ["station", "ข้อมูลสถานี"], ["direction", "ทิศลม / Wind rose"], ["hourly", "รายชั่วโมง"],
+    ["daily", "รายวัน"], ["temp", "อุณหภูมิ"], ["hum", "ความชื้น"], ["pres", "ความกดอากาศ"], ["rain", "ฝน"],
+    ["coverage", "ความครอบคลุมข้อมูล"], ["reliability", "ความน่าเชื่อถือ"], ["codes", "คำอธิบายรหัส"],
+  ];
+  const TH_DIR = { N:"เหนือ", NNE:"เหนือค่อนตะวันออก", NE:"ตะวันออกเฉียงเหนือ", ENE:"ตะวันออกค่อนเหนือ", E:"ตะวันออก",
     ESE:"ตะวันออกค่อนใต้", SE:"ตะวันออกเฉียงใต้", SSE:"ใต้ค่อนตะวันออก", S:"ใต้", SSW:"ใต้ค่อนตะวันตก", SW:"ตะวันตกเฉียงใต้",
     WSW:"ตะวันตกค่อนใต้", W:"ตะวันตก", WNW:"ตะวันตกค่อนเหนือ", NW:"ตะวันตกเฉียงเหนือ", NNW:"เหนือค่อนตะวันตก" };
+  const FACT_TH = {
+    "Station name": "ชื่อสถานี", "WIGOS station identifier": "รหัส WIGOS", "WMO index": "รหัส WMO",
+    "ICAO airport code": "รหัสสนามบิน ICAO", "Latitude (°, WGS84)": "ละติจูด (°, WGS84)", "Longitude (°, WGS84)": "ลองจิจูด (°, WGS84)",
+    "Station elevation (m above MSL)": "ความสูงสถานี (m เหนือ รทก.)", "Barometer height (m above MSL)": "ความสูงบารอมิเตอร์ (m เหนือ รทก.)",
+    "Wind sensor height (m above ground)": "ความสูงเครื่องวัดลม (m จากพื้น)", "Wind reporting schedule": "รอบการรายงานลม",
+    "Date established": "วันที่เปิดสถานี", "Operator": "ผู้ดูแล", "Station type / class": "ประเภทสถานี",
+    "WMO region / territory": "ภูมิภาค WMO / ประเทศ", "Observation remarks (WMO Pub. 9 Vol. A)": "รายการตรวจวัด (WMO Pub. 9 Vol. A)",
+    "Meteostat station coordinates": "พิกัดสถานีใน Meteostat", "Distance to Krabi station 48563 (km)": "ระยะถึงสถานีกระบี่ 48563 (km)",
+    "Distance to Phuket station 48565 (km)": "ระยะถึงสถานีภูเก็ต 48565 (km)", "OSCAR record last modified": "OSCAR แก้ไขข้อมูลล่าสุด",
+    "OSCAR page": "หน้าสถานีใน OSCAR",
+    "Period start (local)": "เริ่ม (เวลาไทย)", "Period end (local)": "สิ้นสุด (เวลาไทย)", "Hours in period": "ชั่วโมงทั้งหมด",
+    "Observed hours": "ชั่วโมงที่วัดจริง", "Hours without measurement (blank)": "ชั่วโมงที่ไม่มีข้อมูล (เว้นว่าง)",
+    "Observed coverage": "สัดส่วนที่วัดจริง", "Mean wind speed (m/s)": "ความเร็วลมเฉลี่ย (m/s)", "Mean wind speed (km/h)": "ความเร็วลมเฉลี่ย (km/h)",
+    "Max hourly wind speed (m/s)": "ความเร็วลมรายชั่วโมงสูงสุด (m/s)", "Max hourly wind speed (km/h)": "ความเร็วลมรายชั่วโมงสูงสุด (km/h)",
+    "Max gust (Meteostat value *)": "ลมกระโชกสูงสุด (ค่าจาก Meteostat *)", "Prevailing direction (from)": "ทิศลมหลัก (พัดมาจาก)",
+    "Prevailing share": "สัดส่วนทิศลมหลัก", "Calm share": "สัดส่วนลมสงบ", "Variable (VRB) share": "สัดส่วนลมทิศไม่แน่นอน (VRB)",
+  };
+  const KPI_TH = { "PERIOD MEAN": "ค่าเฉลี่ยทั้งช่วง", "LOWEST": "ต่ำสุด", "HIGHEST": "สูงสุด", "MEAN DAILY RANGE": "ช่วงต่างรายวันเฉลี่ย",
+    "MEAN DAILY MINIMUM": "ค่าต่ำสุดรายวันเฉลี่ย", "OBSERVED HOURS": "ชั่วโมงที่วัดจริง", "TOTAL RAINFALL (METEOSTAT)": "ฝนรวม (Meteostat)",
+    "WETTEST DAY": "วันที่ฝนมากที่สุด", "RAIN DAYS (≥ 1 MM)": "วันที่ฝน ≥ 1 มม.", "LARGEST HOURLY VALUE": "ค่ารายชั่วโมงสูงสุด", "DATA TYPE": "ชนิดข้อมูล" };
+  const PARAM_TH = { "Wind speed": "ความเร็วลม", "Wind direction": "ทิศลม", "Wind gust": "ลมกระโชก", "Air temperature": "อุณหภูมิอากาศ",
+    "Temperature": "อุณหภูมิ", "Relative humidity": "ความชื้นสัมพัทธ์", "Pressure (sea level)": "ความกดอากาศ (ระดับน้ำทะเล)",
+    "Pressure": "ความกดอากาศ", "Rainfall": "ฝน", "Precipitation": "ฝน" };
+  const RATE_TH = { High: "สูง", Medium: "ปานกลาง", Low: "ต่ำ", None: "ไม่มีข้อมูล" };
+  const STATUS_TH = { OBS: "วัดได้", CALM: "ลมสงบ", VRB: "ทิศไม่แน่นอน", MISSING: "ไม่มีข้อมูล" };
   const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
   const CLS = ["var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)"];
+
+  // ------------------------------------------------------------------ helpers
   const NS = "http://www.w3.org/2000/svg";
   const el = (tag, a, parent, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
-  const pct = v => (v * 100).toFixed(1) + "%";
-  const thDay = s => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
-  let DATA = null;
+  const esc = s => s == null ? "–" : String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const isNum = v => typeof v === "number" && isFinite(v);
+  const f = (v, d = 1) => isNum(v) ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : (v == null ? "–" : esc(v));
+  const pct = (v, d = 1) => isNum(v) ? (v * 100).toFixed(d) + "%" : "–";
+  const thDate = s => { if (!s) return "–"; const [y, m, d] = s.slice(0, 10).split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y + 543}`; };
+  const thDay = s => { const [, m, d] = s.slice(0, 10).split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
+  const thDT = s => `${thDay(s)} ${s.slice(11, 16)}`;
+  const $ = id => document.getElementById(id);
 
-  function roseSvg(st, scaleMax) {
+  function table(head, rows, opts = {}) {
+    const cls = opts.short ? "tbl short" : "tbl";
+    return `<div class="${cls}"><table><thead><tr>${head.map(h => `<th class="${h[1] || ""}">${h[0]}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+  }
+  const tr = (cells, cls = "") => `<tr class="${cls}">${cells.join("")}</tr>`;
+  const td = (v, cls = "") => `<td class="${cls}">${v}</td>`;
+
+  function download(name, head, rows) {
+    const q = v => v == null ? "" : (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+    const csv = "﻿" + [head, ...rows].map(r => r.map(q).join(",")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  const notesBlock = (title, list, lead = "") => list && list.length ? `<section class="panel notes"><h3>${title}</h3>${lead}
+    <ul>${list.map(n => `<li class="en">${esc(n)}</li>`).join("")}</ul></section>` : "";
+
+  // ------------------------------------------------------------------ charts
+  function roseSvg(st, scaleMax, sectors) {
     const svg = el("svg", { viewBox: "0 0 360 360", role: "img", "aria-label": "wind rose" });
-    const C = 180, R = 140, r0 = 18;
-    const rad = p => r0 + (R - r0) * p / scaleMax;
+    const C = 180, R = 140, r0 = 18, rad = p => r0 + (R - r0) * p / scaleMax;
     for (let p = 5; p <= scaleMax; p += 5) {
-      el("circle", { cx: C, cy: C, r: rad(p), fill: "none", stroke: "var(--grid)", "stroke-width": 1 }, svg);
-      const la = 157.5 * Math.PI / 180; // label the rings along SSE, where both stations have little wind
+      el("circle", { cx: C, cy: C, r: rad(p), fill: "none", stroke: "var(--grid)" }, svg);
+      const la = 157.5 * Math.PI / 180;
       el("text", { x: C + rad(p) * Math.sin(la) + 3, y: C - rad(p) * Math.cos(la) + 3, "font-size": 9.5, fill: "var(--muted)" }, svg, p + "%");
     }
-    const obs = st.summary.observed, n = DATA.sectors.length, half = Math.PI / n * 0.82;
-    DATA.sectors.forEach((s, i) => {
-      const a = i * 2 * Math.PI / n;
-      let cum = 0;
+    const obs = st.summary.observed, n = sectors.length, half = Math.PI / n * 0.82;
+    sectors.forEach((s, i) => {
+      const a = i * 2 * Math.PI / n; let cum = 0;
       st.rose[i].forEach((cnt, k) => {
         if (!cnt) return;
         const p0 = cum, p1 = cum + cnt / obs * 100; cum = p1;
-        const ra = rad(p0), rb = rad(p1);
-        const pt = (rr, aa) => `${(C + rr * Math.sin(aa)).toFixed(2)},${(C - rr * Math.cos(aa)).toFixed(2)}`;
-        el("path", { d: `M${pt(ra, a - half)} L${pt(rb, a - half)} A${rb},${rb} 0 0 1 ${pt(rb, a + half)} L${pt(ra, a + half)} A${ra},${ra} 0 0 0 ${pt(ra, a - half)} Z`,
-          fill: CLS[k], stroke: "var(--panel)", "stroke-width": 0.6 }, svg);
+        const ra = rad(p0), rb = rad(p1), pt = (rr, aa) => `${(C + rr * Math.sin(aa)).toFixed(2)},${(C - rr * Math.cos(aa)).toFixed(2)}`;
+        el("path", { d: `M${pt(ra, a - half)} L${pt(rb, a - half)} A${rb},${rb} 0 0 1 ${pt(rb, a + half)} L${pt(ra, a + half)} A${ra},${ra} 0 0 0 ${pt(ra, a - half)} Z`, fill: CLS[k], stroke: "var(--panel)", "stroke-width": 0.6 }, svg);
       });
-      if (i % 2 === 0) {
-        const lr = R + 14;
-        el("text", { x: C + lr * Math.sin(a), y: C - lr * Math.cos(a) + 4, "text-anchor": "middle", "font-size": 12, "font-weight": i % 4 === 0 ? 600 : 400, fill: "var(--ink)" }, svg, s);
-      }
+      if (i % 2 === 0) { const lr = R + 14; el("text", { x: C + lr * Math.sin(a), y: C - lr * Math.cos(a) + 4, "text-anchor": "middle", "font-size": 12, "font-weight": i % 4 === 0 ? 600 : 400, fill: "var(--ink)" }, svg, s); }
     });
     el("circle", { cx: C, cy: C, r: r0, fill: "var(--panel)", stroke: "var(--line)" }, svg);
     el("text", { x: C, y: C - 1, "text-anchor": "middle", "font-size": 9, fill: "var(--muted)" }, svg, "สงบ");
     el("text", { x: C, y: C + 10, "text-anchor": "middle", "font-size": 9.5, fill: "var(--ink)" }, svg, pct(st.summary.calm));
     return svg;
   }
+  const roseLegend = () => `<div class="legend">${["0.5–2.1", "2.1–3.6", "3.6–5.7", "5.7–8.8", "≥ 8.8"].map((l, k) => `<span><i style="background:${CLS[k]}"></i>${l}</span>`).join("")}<span>m/s</span></div>`;
 
-  function stationCard(wmo, st, scaleMax) {
-    const s = st.summary, cov = s.observed / s.hours;
-    const sec = document.createElement("article");
-    sec.className = "panel st";
-    sec.innerHTML = `
-      <div class="st-head"><h2>${NAMES[wmo]}</h2><span class="codes num">WMO ${wmo} · ${st.icao}</span></div>
-      <div class="figs">
-        <div class="fig"><span class="k">ความเร็วเฉลี่ย</span><span class="v">${s.mean.toFixed(1)}<small> m/s</small></span></div>
-        <div class="fig"><span class="k">สูงสุดรายชั่วโมง</span><span class="v">${s.max.toFixed(1)}<small> m/s</small></span></div>
-        <div class="fig"><span class="k">ลมพัดมาจากทิศ</span><span class="v">${s.prevailing}<small> ${pct(s.prev_share)}</small></span></div>
-        <div class="fig"><span class="k">ลมสงบ &lt; 0.5 m/s</span><span class="v">${pct(s.calm)}</span></div>
-        <div class="fig"><span class="k">ลมเบาไม่มีทิศ (VRB)</span><span class="v">${pct(s.vrb)}</span></div>
-        <div class="fig"><span class="k">เทียบเป็น km/h</span><span class="v">${(s.mean * 3.6).toFixed(1)}<small> / ${(s.max * 3.6).toFixed(1)}</small></span></div>
-      </div>
-      <p class="sub" style="margin:0">ทิศที่พบบ่อยที่สุด: ลม${TH[s.prevailing]}</p>
-      <div class="cover"><span>มีข้อมูลวัดจริง <b class="num">${s.observed}</b> จาก <span class="num">${s.hours}</span> ชั่วโมง (${pct(cov)})</span>
-        <div class="cover-bar"><i style="width:${(cov * 100).toFixed(1)}%"></i></div></div>
-      ${cov < 0.8 ? `<p class="notice">สถานีนี้ขาดข้อมูลเกือบครึ่ง โดยเฉพาะช่วงปลายเดือน พ.ย. ใช้ตัวเลขด้วยความระวัง</p>` : ""}
-      <div class="rose"></div>`;
-    sec.querySelector(".rose").appendChild(roseSvg(st, scaleMax));
-    const lg = document.createElement("div"); lg.className = "legend";
-    const labs = ["0.5–2.1", "2.1–3.6", "3.6–5.7", "5.7–8.8", "≥ 8.8"];
-    lg.innerHTML = labs.map((l, k) => `<span><i style="background:${CLS[k]}"></i>${l}</span>`).join("") + "<span>m/s</span>";
-    sec.appendChild(lg);
-    return sec;
-  }
-
-  function drawHourly(wmo) {
-    const svg = document.getElementById("hourly"); svg.innerHTML = "";
-    const st = DATA.stations[wmo], H = st.hours, N = H.length;
-    const W = 1000, L = 40, Rr = 12, T = 12, B = 230, CB = 262;
-    const X = i => L + (W - L - Rr) * i / (N - 1);
-    const vmax = 10, Y = v => B - (B - T) * v / vmax;
-    for (let v = 0; v <= vmax; v += 2) {
+  /* hourly line chart: obs[i] solid, model[i] dashed where obs missing; daily missing strip */
+  function lineChart(svg, H, obs, model, unit, readout, fmtRead, fixed) {
+    svg.innerHTML = "";
+    const N = H.length, W = 1000, L = 46, Rr = 12, T = 14, B = 230, CB = 262;
+    const vals = [...obs, ...model].filter(isNum);
+    let lo = fixed ? fixed[0] : Math.floor(Math.min(...vals)), hi = fixed ? fixed[1] : Math.ceil(Math.max(...vals));
+    if (hi - lo < 4) { hi += 2; lo -= 2; }
+    const step = niceStep((hi - lo) / 5); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const X = i => L + (W - L - Rr) * i / (N - 1), Y = v => B - (B - T) * (v - lo) / (hi - lo);
+    for (let v = lo; v <= hi + 1e-9; v += step) {
       el("line", { x1: L, x2: W - Rr, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }, svg);
-      el("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, svg, v);
+      el("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, svg, +v.toFixed(2));
     }
-    el("text", { x: L, y: T - 2, "font-size": 11, fill: "var(--muted)" }, svg, "m/s");
-    // daily coverage strip + date ticks
+    el("text", { x: L, y: T - 3, "font-size": 11, fill: "var(--muted)" }, svg, unit);
     for (let d = 0; d * 24 < N; d++) {
-      const slice = H.slice(d * 24, d * 24 + 24), miss = slice.filter(h => h[3] === "M").length / slice.length;
+      let miss = 0; for (let i = d * 24; i < Math.min(N, d * 24 + 24); i++) if (!isNum(obs[i])) miss++;
+      miss /= Math.min(24, N - d * 24);
       const x0 = X(d * 24), x1 = X(Math.min(N - 1, d * 24 + 24));
       if (miss > 0) el("rect", { x: x0, y: CB - 22 * miss, width: Math.max(1, x1 - x0 - 1), height: 22 * miss, fill: "var(--miss)" }, svg);
-      const day = slice[0][0];
-      if (d % 7 === 0) {
-        el("line", { x1: x0, x2: x0, y1: T, y2: B, stroke: "var(--grid)" }, svg);
-        el("text", { x: x0 + 3, y: CB + 16, "font-size": 11, fill: "var(--muted)" }, svg, thDay(day));
-      }
+      if (d % 7 === 0) { el("line", { x1: x0, x2: x0, y1: T, y2: B, stroke: "var(--grid)" }, svg); el("text", { x: x0 + 3, y: CB + 16, "font-size": 11, fill: "var(--muted)" }, svg, thDay(H[d * 24][0])); }
     }
     el("line", { x1: L, x2: W - Rr, y1: CB, y2: CB, stroke: "var(--line)" }, svg);
-    el("line", { x1: L, x2: W - Rr, y1: B, y2: B, stroke: "var(--line)" }, svg);
-    // model fill (dashed) and measured (solid), each broken where absent
-    const path = (idx, cls) => { let d = "", on = false;
-      H.forEach((h, i) => { const v = h[idx]; if (v == null) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + "," + Y(Math.min(v, vmax)).toFixed(1); on = true; });
-      return d; };
-    // bridge model segments to neighbouring measured points so the dashed line connects
-    const bridged = H.map((h, i) => h[3] === "M" ? h[6] : ((H[i - 1] && H[i - 1][3] === "M") || (H[i + 1] && H[i + 1][3] === "M") ? h[1] : null));
-    let dm = "", on = false;
-    bridged.forEach((v, i) => { if (v == null) { on = false; return; } dm += (on ? "L" : "M") + X(i).toFixed(1) + "," + Y(Math.min(v, vmax)).toFixed(1); on = true; });
-    el("path", { d: dm, fill: "none", stroke: "var(--model)", "stroke-width": 1.2, "stroke-dasharray": "4 3" }, svg);
-    el("path", { d: path(1), fill: "none", stroke: "var(--accent)", "stroke-width": 1.3, "stroke-linejoin": "round" }, svg);
-    // max marker
-    let im = 0; H.forEach((h, i) => { if (h[1] != null && h[1] > (H[im][1] ?? -1)) im = i; });
-    el("circle", { cx: X(im), cy: Y(H[im][1]), r: 4, fill: "var(--accent)", stroke: "var(--panel)", "stroke-width": 1.5 }, svg);
-    el("text", { x: X(im) + (im > N * 0.8 ? -8 : 8), y: Y(H[im][1]) + 4, "text-anchor": im > N * 0.8 ? "end" : "start", "font-size": 11, fill: "var(--ink)" }, svg, `สูงสุด ${H[im][1].toFixed(1)} m/s`);
-    // hover
-    const cur = el("line", { x1: 0, x2: 0, y1: T, y2: B, stroke: "var(--ink)", "stroke-width": 1, opacity: 0 }, svg);
+    const path = arr => { let d = "", on = false; arr.forEach((v, i) => { if (!isNum(v)) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1); on = true; }); return d; };
+    const bridged = model.map((v, i) => !isNum(obs[i]) ? v : ((!isNum(obs[i - 1]) && i > 0) || (!isNum(obs[i + 1]) && i < N - 1) ? obs[i] : null));
+    el("path", { d: path(bridged), fill: "none", stroke: "var(--model)", "stroke-width": 1.2, "stroke-dasharray": "4 3" }, svg);
+    el("path", { d: path(obs), fill: "none", stroke: "var(--accent)", "stroke-width": 1.3, "stroke-linejoin": "round" }, svg);
+    const cur = el("line", { x1: 0, x2: 0, y1: T, y2: B, stroke: "var(--ink)", opacity: 0 }, svg);
     const hit = el("rect", { x: L, y: T, width: W - L - Rr, height: CB - T, fill: "transparent" }, svg);
-    const out = document.getElementById("readout");
     const show = ev => {
       const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
       const p = pt.matrixTransform(svg.getScreenCTM().inverse());
       const i = Math.max(0, Math.min(N - 1, Math.round((p.x - L) / (W - L - Rr) * (N - 1))));
-      const h = H[i]; cur.setAttribute("x1", X(i)); cur.setAttribute("x2", X(i)); cur.setAttribute("opacity", .35);
-      const when = `${thDay(h[0])} ${h[0].slice(11)}:00 น.`;
-      out.innerHTML = h[3] === "M"
-        ? `<b>${when}</b> · ไม่มีรายงาน` + (h[6] != null ? ` · แบบจำลอง ${h[6].toFixed(1)} m/s` : "")
-        : `<b>${when}</b> · ${h[1].toFixed(1)} m/s (${(h[1] * 3.6).toFixed(1)} km/h)` +
-          (h[3] === "C" ? " · ลมสงบ" : h[3] === "V" ? " · ทิศไม่แน่นอน (VRB)" : ` · จากทิศ ${h[2]}°`) +
-          (h[4] != null ? ` · ${h[4]} °C` : "") + (h[5] != null ? ` · ความชื้น ${h[5]}%` : "");
+      cur.setAttribute("x1", X(i)); cur.setAttribute("x2", X(i)); cur.setAttribute("opacity", .35);
+      readout.innerHTML = `<b>${thDT(H[i][0])} น.</b> · ` + fmtRead(i);
     };
-    hit.addEventListener("pointermove", show);
-    hit.addEventListener("pointerdown", show);
+    hit.addEventListener("pointermove", show); hit.addEventListener("pointerdown", show);
     hit.addEventListener("pointerleave", () => cur.setAttribute("opacity", 0));
-    out.innerHTML = "&nbsp;";
+  }
+  function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const m = x / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
+
+  function barChart(svg, days, totals, reports, unit) {
+    svg.innerHTML = "";
+    const N = days.length, W = 1000, L = 46, Rr = 12, T = 14, B = 250;
+    const hi = Math.ceil(Math.max(...totals.filter(isNum)) / 10) * 10 || 10, step = niceStep(hi / 5);
+    const X = i => L + (W - L - Rr) * i / N, bw = (W - L - Rr) / N, Y = v => B - (B - T) * v / hi;
+    for (let v = 0; v <= hi + 1e-9; v += step) { el("line", { x1: L, x2: W - Rr, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }, svg); el("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, svg, v); }
+    el("text", { x: L, y: T - 3, "font-size": 11, fill: "var(--muted)" }, svg, unit);
+    days.forEach((d, i) => {
+      const v = totals[i]; if (isNum(v) && v > 0) {
+        const r = el("rect", { x: X(i) + 1.5, y: Y(v), width: bw - 3, height: B - Y(v), fill: reports[i] ? "var(--c4)" : "var(--c2)", rx: 1.5 }, svg);
+        el("title", {}, r, `${thDay(d)}: ${f(v)} ${unit}`);
+      }
+      if (i % 7 === 0) el("text", { x: X(i) + 2, y: B + 16, "font-size": 11, fill: "var(--muted)" }, svg, thDay(d));
+    });
+    el("line", { x1: L, x2: W - Rr, y1: B, y2: B, stroke: "var(--line)" }, svg);
   }
 
+  // ------------------------------------------------------------------ views
+  let D, ST, WMO;
+  const V = {};
 
-  const params = new URLSearchParams(location.search);
-  const WMO = params.get("wmo") || "48565";
+  V.summary = () => {
+    const s = ST.summary, cov = s.observed / s.hours;
+    let mx = 0; ST.rose.forEach(r => { mx = Math.max(mx, r.reduce((a, b) => a + b, 0) / s.observed * 100); });
+    $("view").innerHTML = `
+      <div class="tiles">
+        <div class="tile"><span class="k">ความเร็วลมเฉลี่ย</span><span class="v">${f(s.mean)}<small> m/s</small></span><span class="n">${f(s.mean * 3.6)} km/h</span></div>
+        <div class="tile"><span class="k">สูงสุดรายชั่วโมง</span><span class="v">${f(s.max)}<small> m/s</small></span><span class="n">${f(s.max * 3.6)} km/h</span></div>
+        <div class="tile"><span class="k">ทิศลมหลัก (พัดมาจาก)</span><span class="v">${s.prevailing}<small> ${pct(s.prev_share)}</small></span><span class="n">ลม${TH_DIR[s.prevailing]}</span></div>
+        <div class="tile"><span class="k">ลมสงบ &lt; 0.5 m/s</span><span class="v">${pct(s.calm)}</span></div>
+        <div class="tile"><span class="k">ลมเบาทิศไม่แน่นอน (VRB)</span><span class="v">${pct(s.vrb)}</span></div>
+        <div class="tile"><span class="k">ชั่วโมงที่วัดจริง</span><span class="v">${s.observed}<small> / ${s.hours}</small></span><span class="n">${pct(cov)}</span></div>
+      </div>
+      ${cov < 0.8 ? `<p class="notice">สถานีนี้มีข้อมูลวัดจริงเพียง ${pct(cov, 0)} ของชั่วโมงทั้งหมด และแทบไม่มีข้อมูลหลังวันที่ 10 พ.ย. ตัวเลขทั้งช่วงจึงสะท้อนช่วง 15 ต.ค. – 10 พ.ย. เป็นหลัก</p>` : ""}
+      <div class="two">
+        <section class="panel"><h2>Wind rose</h2><p class="sub">ร้อยละของชั่วโมงที่วัดจริงทั้งหมด แยกตามทิศที่ลมพัดมาและช่วงความเร็ว</p><div class="rose" id="rose"></div>${roseLegend()}</section>
+        <section class="panel"><h2>ความครอบคลุมของข้อมูลลม</h2>
+          <div class="cover"><span>มีข้อมูลวัดจริง <b class="num">${s.observed}</b> จาก <span class="num">${s.hours}</span> ชั่วโมง</span><div class="cover-bar"><i style="width:${(cov * 100).toFixed(1)}%"></i></div></div>
+          <dl class="facts">
+            <dt>รหัสสถานี</dt><dd class="num">WMO ${WMO} · ICAO ${esc(ST.icao)}</dd>
+            <dt>ผู้ดูแล</dt><dd>${ST.operator === "Thai Meteorological Department" ? "กรมอุตุนิยมวิทยา" : esc(ST.operator)}</dd>
+            <dt>เครื่องวัดลม</dt><dd>สูง ${ST.sensor} m จากพื้น</dd>
+            <dt>ลมกระโชกสูงสุด</dt><dd>${s.gust == null ? "ไม่มีข้อมูล" : esc(s.gust) + " (ค่าจาก Meteostat * ดูแท็บข้อมูลสถานี)"}</dd>
+          </dl>
+          <p class="hint">รายละเอียดแต่ละหมวดอยู่ในแท็บด้านบน ตารางรายชั่วโมงและรายวันดาวน์โหลดเป็นไฟล์ CSV ได้</p>
+        </section>
+      </div>
+      <section class="panel"><h2>ความเร็วลมรายชั่วโมง</h2>
+        <div class="chart-box"><svg id="ch" viewBox="0 0 1000 300" role="img" aria-label="กราฟความเร็วลมรายชั่วโมง"></svg></div>
+        <p class="readout" id="ro">&nbsp;</p>
+        <div class="key"><span><i class="ln"></i>วัดจริง</span><span><i class="ln dash"></i>ค่าจากแบบจำลอง เฉพาะชั่วโมงที่ไม่มีรายงาน (ไม่ใช้คิดสถิติ)</span><span><i class="bx"></i>สัดส่วนชั่วโมงที่ไม่มีรายงานในวันนั้น</span></div>
+      </section>`;
+    $("rose").appendChild(roseSvg(ST, Math.ceil(mx / 5) * 5, D.sectors));
+    const H = ST.hourly, obs = H.map(h => h[9] !== "MISSING" ? h[8] : null), mod = H.map(h => isNum(h[26]) ? h[26] / 3.6 : null);
+    lineChart($("ch"), H, obs, mod, "m/s", $("ro"), i => { const h = H[i];
+      return h[9] === "MISSING" ? "ไม่มีรายงาน" + (isNum(mod[i]) ? ` · แบบจำลอง ${f(mod[i])} m/s` : "")
+        : `${f(h[8])} m/s (${f(h[4])} km/h) · ` + (h[9] === "OBS" ? `จากทิศ ${h[2]}° (${h[10]})` : STATUS_TH[h[9]]); }, [0, 10]);
+  };
+
+  V.station = () => {
+    const facts = ST.facts.map(r => tr([td(esc(FACT_TH[r[0]] || r[0].replace("Programme: ", "โครงการ ")), "t"),
+      td(r[0] === "OSCAR page" ? `<a href="${esc(r[1])}" target="_blank" rel="noopener">เปิดหน้า OSCAR</a>` : (isNum(r[1]) ? r[1] : (/^\d{4}-\d\d-\d\d$/.test(r[1] || "") ? thDate(r[1]) : esc(r[1] ?? "–"))), "t"),
+      td(esc(r[2] ?? ""), "src")]));
+    const per = ST.period.map(r => { const k = r[0]; let v = r[1];
+      if (/share|coverage/i.test(k)) v = pct(v); else if (/\(m\/s\)|\(km\/h\)/.test(k)) v = f(v, 2);
+      else if (/Period/.test(k)) v = thDT(String(v).length > 10 ? v : v + " 00:00"); else v = esc(v ?? "–");
+      return tr([td(esc(FACT_TH[k] || k), "t"), td(v, "t"), td(esc(r[2] ?? ""), "src")]); });
+    $("view").innerHTML = `
+      <section class="panel"><h2>ข้อมูลสถานี</h2><p class="sub">จาก WMO OSCAR/Surface และ Meteostat (คอลัมน์ที่มาคงไว้ตามต้นฉบับภาษาอังกฤษ)</p>
+        ${table([["รายการ", "l"], ["ค่า", "l"], ["ที่มา", "l"]], facts, { short: true })}</section>
+      <section class="panel"><h2>ลมในช่วงนี้ (เฉพาะชั่วโมงที่วัดจริง)</h2>
+        ${table([["รายการ", "l"], ["ค่า", "l"], ["หมายเหตุ", "l"]], per, { short: true })}</section>`;
+  };
+
+  V.direction = () => {
+    const d16 = ST.dir16.map(r => tr([td(r[0] in TH_DIR ? `${r[0]} <span class="hint">${TH_DIR[r[0]]}</span>` : (r[0] === "CALM" ? "ลมสงบ (CALM)" : "ทิศไม่แน่นอน (VRB)"), "l"),
+      td(r[1] ?? ""), td(r[2]), td(pct(r[3])), td(f(r[4], 2)), td(f(r[5], 2)), td(f(r[6], 2))]));
+    const tot = ST.rose_hours.find(r => r[0] === "Total observed");
+    d16.push(tr([td("รวมที่วัดจริง", "l"), td(""), td(tot[6]), td("100%"), td(""), td(""), td("")], "total"));
+    const d8 = ST.dir8.map(r => tr([td(r[0] === "CALM + VRB" ? "ลมสงบ + VRB" : r[0], "l"), td(r[1] ?? ""), td(r[2]), td(pct(r[3])), td(f(r[4], 2))]));
+    const rh = ST.rose_hours.map(r => tr([td(r[0] === "Total observed" ? "รวม" : r[0], "l"), ...[1, 2, 3, 4, 5, 6].map(k => td(r[k] ?? ""))], r[0] === "Total observed" ? "total" : ""));
+    const rp = ST.rose_pct.map(r => tr([td(r[0] === "Total observed" ? "รวม" : r[0], "l"), ...[1, 2, 3, 4, 5, 6].map(k => td(isNum(r[k]) ? pct(r[k]) : ""))], r[0] === "Total observed" ? "total" : ""));
+    const cl = [["ทิศ", "l"], ["0.5–2.1"], ["2.1–3.6"], ["3.6–5.7"], ["5.7–8.8"], ["≥ 8.8"], ["รวม"]];
+    $("view").innerHTML = `
+      <section class="panel"><h2>ความถี่ทิศลม 16 ทิศ</h2><p class="sub">ทิศที่ลมพัดมาจาก ร้อยละคิดจากชั่วโมงที่วัดจริงทั้งหมด (รวมลมสงบและ VRB = 100%)</p>
+        ${table([["ทิศ", "l"], ["มุมกลาง (°)"], ["ชั่วโมง"], ["% ของที่วัดจริง"], ["เฉลี่ย (m/s)"], ["สูงสุด (m/s)"], ["เฉลี่ย (km/h)"]], d16, { short: true })}</section>
+      <div class="two">
+        <section class="panel"><h2>สรุป 8 ทิศ</h2>${table([["ทิศ", "l"], ["มุมกลาง (°)"], ["ชั่วโมง"], ["%"], ["เฉลี่ย (m/s)"]], d8, { short: true })}</section>
+        <section class="panel"><h2>Wind rose</h2><div class="rose" id="rose"></div>${roseLegend()}</section>
+      </div>
+      <section class="panel"><h2>ตาราง wind rose: จำนวนชั่วโมง</h2><p class="sub">ทิศ × ช่วงความเร็ว (m/s)</p>${table(cl, rh, { short: true })}</section>
+      <section class="panel"><h2>ตาราง wind rose: ร้อยละของชั่วโมงที่วัดจริง</h2>${table(cl, rp, { short: true })}</section>`;
+    let mx = 0; ST.rose.forEach(r => { mx = Math.max(mx, r.reduce((a, b) => a + b, 0) / ST.summary.observed * 100); });
+    $("rose").appendChild(roseSvg(ST, Math.ceil(mx / 5) * 5, D.sectors));
+  };
+
+  const HOURLY_HEAD = ["Local time (UTC+7)", "UTC time", "Wind dir (° from)", "Dir source", "Wind speed (km/h)", "Speed source", "Gust (Meteostat value *)", "Gust source",
+    "Wind speed (m/s)", "Status", "Sector (16)", "Sector (8)", "Speed class (m/s)", "Date (local)", "Temperature (°C)", "Temp source", "Rel. humidity (%)", "RH source",
+    "Pressure (hPa)", "Pressure source", "Precipitation (mm) * Meteostat incl. model", "Precip source", "Hour (local)", "Temp observed (°C)", "RH observed (%)",
+    "Pressure observed (hPa)", "Wind speed MODEL (km/h)", "Wind dir MODEL (°)", "Temp MODEL (°C)", "RH MODEL (%)", "Pressure MODEL (hPa)"];
+  V.hourly = () => {
+    const rows = ST.hourly.map(h => tr([td(thDT(h[0]), "l"), td(h[1].slice(5)), td(h[2] ?? "–", h[2] == null ? "miss" : ""), td(f(h[8], 2), h[9] === "MISSING" ? "miss" : ""),
+      td(f(h[4], 1), h[9] === "MISSING" ? "miss" : ""), td(`<span class="st-${h[9]}">${STATUS_TH[h[9]] || h[9]}</span>`), td(h[10] ?? "–"), td(h[12] ?? "–"),
+      td(f(h[23], 1)), td(h[24] ?? "–"), td(f(h[25], 1)), td(f(h[20], 1)), td(esc(h[5] ?? "–"), "src")], h[9] === "MISSING" ? "empty" : ""));
+    $("view").innerHTML = `
+      <section class="panel"><div class="row-actions"><h2 style="margin-right:auto">ข้อมูลรายชั่วโมง ${ST.hourly.length} ชั่วโมง</h2>
+        <button class="btn" type="button" id="dl">ดาวน์โหลด CSV (ครบ 31 คอลัมน์)</button></div>
+        <p class="sub">ช่องลม อุณหภูมิ ความชื้น ความกดอากาศ แสดงเฉพาะค่าที่วัดจริง ชั่วโมงที่ไม่มีรายงานเป็นสีจาง ฝนเป็นค่าจาก Meteostat ซึ่งรวมค่าจากแบบจำลอง ไฟล์ CSV มีทุกคอลัมน์เหมือนแท็บ Hourly ใน Excel รวมค่าจากแบบจำลอง</p>
+        ${table([["เวลาไทย", "l"], ["UTC"], ["ทิศ (°)"], ["m/s"], ["km/h"], ["สถานะ"], ["ทิศ 16"], ["ช่วงความเร็ว"], ["อุณหภูมิ °C"], ["ความชื้น %"], ["ความกด hPa"], ["ฝน mm*"], ["แหล่งข้อมูลลม", "l"]], rows)}
+      </section>`;
+    $("dl").onclick = () => download(`${ST.name.replace(/\s+/g, "_")}_${WMO}_hourly.csv`, HOURLY_HEAD, ST.hourly);
+  };
+
+  V.daily = () => {
+    const rows = ST.daily.map(r => tr([td(thDate(r[0]), "l"), td(r[1]), td(r[2]), td(r[3]), td(r[4]), td(r[5]), td(f(r[6], 2)), td(f(r[7], 2)), td(f(r[8], 1)), td(f(r[9], 1)),
+      td(r[10] ?? "–"), td(r[11] ?? "–"), td(pct(r[12], 0))], r[2] ? "" : "empty"));
+    const head = ["Date (local)", "Hours", "Observed h", "Missing h", "Calm h", "VRB h", "Mean speed (m/s)", "Max speed (m/s)", "Mean speed (km/h)", "Max speed (km/h)", "Max gust (Meteostat value *)", "Prevailing from", "Prevailing share"];
+    $("view").innerHTML = `
+      <section class="panel"><div class="row-actions"><h2 style="margin-right:auto">สรุปลมรายวัน</h2><button class="btn" type="button" id="dl">ดาวน์โหลด CSV</button></div>
+        <p class="sub">เฉพาะชั่วโมงที่วัดจริง (วัดได้ + ลมสงบ + VRB) ทิศลมหลักคือทิศที่พบบ่อยที่สุดของวันนั้น “–” คือวันที่ไม่มีข้อมูลวัดเลย</p>
+        ${table([["วันที่", "l"], ["ชม."], ["วัดจริง"], ["ไม่มีข้อมูล"], ["สงบ"], ["VRB"], ["เฉลี่ย m/s"], ["สูงสุด m/s"], ["เฉลี่ย km/h"], ["สูงสุด km/h"], ["กระโชก*"], ["ทิศหลัก"], ["สัดส่วน"]], rows)}
+        <p class="hint">* ลมกระโชก: Meteostat ระบุหน่วย km/h แต่ค่าดูเหมือนเป็น knot ตรวจกับ METAR ต้นฉบับก่อนใช้</p>
+      </section>`;
+    $("dl").onclick = () => download(`${ST.name.replace(/\s+/g, "_")}_${WMO}_daily.csv`, head, ST.daily);
+  };
+
+  function climateView(key, title, unit, iObs, iModel, d = 1) {
+    const C = ST[key], H = ST.hourly;
+    const tiles = C.kpi.labels.map((l, k) => `<div class="tile"><span class="k">${KPI_TH[l] || esc(l)}</span><span class="v">${isNum(C.kpi.values[k]) ? f(C.kpi.values[k], /HOURS/.test(l) ? 0 : d) : esc(C.kpi.values[k] ?? "–")}${/HOURS/.test(l) ? "" : `<small> ${unit}</small>`}</span><span class="n">${esc(C.kpi.notes[k] ?? "")}</span></div>`).join("");
+    const drow = (r, cls) => tr([td(r[0] === "Whole period" ? "ทั้งช่วง" : thDate(r[0]), "l"), td(r[1] ?? "–"), td(f(r[2], d)), td(f(r[3], d)), td(f(r[4], d)), td(f(r[5], d))], cls || (r[1] ? "" : "empty"));
+    const hrow = r => tr([td(String(r[0]).padStart(2, "0") + ":00", "l"), td(r[1] ?? "–"), td(f(r[2], d)), td(f(r[3], d)), td(f(r[4], d)), td(f(r[5], d))], r[1] ? "" : "empty");
+    const hd = [["", "l"], ["วัดจริง (ชม.)"], [`เฉลี่ย (${unit})`], [`ต่ำสุด (${unit})`], [`สูงสุด (${unit})`], [`ช่วงต่าง (${unit})`]];
+    $("view").innerHTML = `
+      <div class="tiles">${tiles}</div>
+      <section class="panel"><h2>${title}รายชั่วโมง</h2>
+        <div class="chart-box"><svg id="ch" viewBox="0 0 1000 300" role="img" aria-label="กราฟ${title}รายชั่วโมง"></svg></div>
+        <p class="readout" id="ro">&nbsp;</p>
+        <div class="key"><span><i class="ln"></i>วัดจริง</span><span><i class="ln dash"></i>ค่าจากแบบจำลอง (ไม่ใช้คิดสถิติ)</span><span><i class="bx"></i>สัดส่วนชั่วโมงที่ไม่มีค่าวัดในวันนั้น</span></div>
+      </section>
+      <div class="stack">
+        <section class="panel"><h2>สรุปรายวัน</h2>${table([["วันที่", "l"], ...hd.slice(1)], [...C.daily.map(r => drow(r)), drow(C.whole, "total")])}</section>
+        <section class="panel"><h2>ตามชั่วโมงของวัน</h2><p class="sub">เวลาไทย เฉพาะชั่วโมงที่วัดจริง</p>${table([["ชั่วโมง", "l"], ...hd.slice(1)], C.byhour.map(hrow))}</section>
+      </div>
+      ${notesBlock("หมายเหตุ", C.notes, '<p class="hint">ข้อความจากไฟล์ต้นฉบับ (ภาษาอังกฤษ)</p>')}`;
+    const obs = H.map(h => isNum(h[iObs]) ? h[iObs] : null), mod = H.map(h => isNum(h[iModel]) ? h[iModel] : null);
+    lineChart($("ch"), H, obs, mod, unit, $("ro"), i => isNum(obs[i]) ? `${f(obs[i], d)} ${unit}` : "ไม่มีค่าวัด" + (isNum(mod[i]) ? ` · แบบจำลอง ${f(mod[i], d)} ${unit}` : ""));
+  }
+  V.temp = () => climateView("temp", "อุณหภูมิ", "°C", 23, 28);
+  V.hum = () => climateView("hum", "ความชื้นสัมพัทธ์", "%", 24, 29, 0);
+  V.pres = () => climateView("pres", "ความกดอากาศ", "hPa", 25, 30);
+
+  V.rain = () => {
+    const R = ST.rain;
+    const tiles = R.kpi.labels.map((l, k) => `<div class="tile"><span class="k">${KPI_TH[l] || esc(l)}</span><span class="v">${isNum(R.kpi.values[k]) ? f(R.kpi.values[k], /DAYS/.test(l) ? 0 : 1) : esc(R.kpi.values[k] ?? "–")}${isNum(R.kpi.values[k]) && !/DAYS/.test(l) ? "<small> mm</small>" : ""}</span><span class="n">${esc(R.kpi.notes[k] ?? "")}</span></div>`).join("");
+    const rows = [...R.daily, R.whole].map(r => tr([td(r[0] === "Whole period" ? "ทั้งช่วง" : thDate(r[0]), "l"), td(f(r[1])), td(f(r[2])), td(r[3] ?? "–"), td(r[4] ?? "–"), td(f(r[5]))], r[0] === "Whole period" ? "total" : ""));
+    const reps = R.reports.map(r => tr([td(thDT(r[0]), "l"), td(r[1].slice(5)), td(f(r[2])), td(esc(r[3]), "l")]));
+    $("view").innerHTML = `
+      <p class="notice"><b>ฝนในแท็บนี้ไม่ใช่ค่าวัดจริง</b> เป็นค่าเดียวกับที่ meteostat.net แสดง ซึ่งส่วนใหญ่มาจากแบบจำลองพยากรณ์ของ MET Norway ใช้ดูรูปแบบฝนได้เท่านั้น ถ้าต้องการค่าฝนวัดจริงให้ใช้ข้อมูลทางการของกรมอุตุนิยมวิทยา</p>
+      <div class="tiles">${tiles}</div>
+      <section class="panel"><h2>ฝนรายวัน</h2>
+        <div class="chart-box"><svg id="ch" viewBox="0 0 1000 280" role="img" aria-label="กราฟฝนรายวัน"></svg></div>
+        <div class="key"><span><i class="bar"></i>ค่าจากแบบจำลอง</span>${R.reports.length ? '<span><i class="bar" style="background:var(--c4)"></i>วันที่มีรายงาน GHCNh ปนอยู่</span>' : ""}</div>
+      </section>
+      <div class="stack">
+        <section class="panel"><h2>ตารางฝนรายวัน</h2>${table([["วันที่", "l"], ["รวม (mm)"], ["สูงสุดรายชั่วโมง"], ["ชม.ที่ฝน ≥ 0.1"], ["รายงานวัดจริง"], ["สะสม (mm)"]], rows)}</section>
+        <section class="panel"><h2>รายงานฝนที่วัดจริง (GHCNh) ที่ไม่เป็นศูนย์</h2>
+          ${reps.length ? table([["เวลาไทย", "l"], ["UTC"], ["ปริมาณ (mm)"], ["แหล่ง", "l"]], reps, { short: true }) + '<p class="hint">แต่ละรายงานเป็นฝนสะสมช่วงเวลาที่ไม่ระบุ จึงอาจทำให้วันนั้นสูงเกินจริง</p>' : '<p class="hint">สถานีนี้ไม่มีรายงานปริมาณฝนวัดจริงใน Meteostat ช่วงนี้ (METAR ไม่รายงานปริมาณฝน)</p>'}
+        </section>
+      </div>
+      ${notesBlock("หมายเหตุ", [R.note, ...R.notes], '<p class="hint">ข้อความจากไฟล์ต้นฉบับ (ภาษาอังกฤษ)</p>')}`;
+    barChart($("ch"), R.daily.map(r => r[0]), R.daily.map(r => r[1]), R.daily.map(r => r[4] > 0), "mm");
+  };
+
+  V.coverage = () => {
+    const C = ST.coverage;
+    const prow = C.params.map(p => tr([td(PARAM_TH[p[0]] || esc(p[0]), "l"), td(p[1]), td(pct(p[1] / ST.summary.hours))]));
+    const rows = [...C.daily, C.whole].map(r => tr([td(r[0] === "Whole period" ? "ทั้งช่วง" : thDate(r[0]), "l"), ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => td(r[k] ?? "–")), td(pct(r[10], 0))], r[0] === "Whole period" ? "total" : (r[2] ? "" : "empty")));
+    $("view").innerHTML = `
+      <div class="two">
+        <section class="panel"><h2>ความครอบคลุมตามตัวแปร (ทั้งช่วง)</h2>${table([["ตัวแปร", "l"], ["ชั่วโมงที่วัดจริง"], ["สัดส่วน"]], prow, { short: true })}
+          <p class="hint">ชั่วโมงที่ไม่มีค่าวัด = เว้นว่าง ค่าที่ Meteostat เติมจากแบบจำลองถูกตัดออก</p></section>
+        <section class="panel"><h2>วิธีอ่าน</h2><p class="sub">ตารางด้านล่างนับจำนวนชั่วโมงในแต่ละวันที่มีค่าความเร็วลมและทิศลมวัดจริง แยกสถานะ วัดได้ / ลมสงบ / VRB / ไม่มีข้อมูล</p></section>
+      </div>
+      <section class="panel"><h2>ความครอบคลุมรายวัน</h2>
+        ${table([["วันที่", "l"], ["ชม."], ["ความเร็ว วัดจริง"], ["ความเร็ว ไม่มี"], ["ทิศ วัดจริง"], ["ทิศ ไม่มี"], ["วัดได้"], ["สงบ"], ["VRB"], ["ไม่มีข้อมูล"], ["สัดส่วนวัดจริง"]], rows)}</section>
+      ${notesBlock("แหล่งข้อมูลและหมายเหตุ", C.notes, '<p class="hint">ข้อความจากไฟล์ต้นฉบับ (ภาษาอังกฤษ)</p>')}`;
+  };
+
+  V.reliability = () => {
+    const R = ST.reliability;
+    const rows = R.rows.filter(r => r[6] in RATE_TH).map(r => tr([td(PARAM_TH[r[0]] || esc(r[0]), "l"), td(esc(r[1]), "src"), td(r[2]), td(pct(r[3])), td(esc(r[4]), "src"), td(esc(r[5]), "src"),
+      td(`<span class="pill ${r[6]}">${RATE_TH[r[6]] || esc(r[6])}</span>`), td(esc(r[7]), "src")]));
+    const scale = R.scale.map(s => tr([td(`<span class="pill ${s[0]}">${RATE_TH[s[0]] || esc(s[0])}</span>`, "l"), td(esc(s[1]), "src")]));
+    const refs = R.refs.map(r => `<li class="en">${esc(r[0])} ${esc(r[1])}${r[2] ? ` <a href="${esc(r[2])}" target="_blank" rel="noopener">ลิงก์</a>` : ""}</li>`).join("");
+    $("view").innerHTML = `
+      <section class="panel"><h2>ความน่าเชื่อถือตามตัวแปร</h2><p class="sub">ระดับเป็นการประเมินตามเกณฑ์ด้านล่าง ค่าความไม่แน่นอนที่ WMO กำหนดจาก WMO-No. 8 [1]</p>
+        ${table([["ตัวแปร", "l"], ["แหล่งข้อมูล", "l"], ["ชม.วัดจริง"], ["ครอบคลุม"], ["ความละเอียด", "l"], ["WMO กำหนด [1]", "l"], ["ระดับ"], ["ข้อจำกัดหลัก", "l"]], rows, { short: true })}</section>
+      <section class="panel"><h2>เกณฑ์การให้ระดับ</h2>${table([["ระดับ", "l"], ["ความหมาย", "l"]], scale, { short: true })}</section>
+      ${notesBlock("ข้อควรรู้", R.issues, '<p class="hint">ข้อความจากไฟล์ต้นฉบับ (ภาษาอังกฤษ)</p>')}
+      <section class="panel notes"><h3>เอกสารอ้างอิง</h3><ol style="list-style:none;padding-left:0">${refs}</ol></section>`;
+  };
+
+  V.codes = () => {
+    const S = ST.settings;
+    $("view").innerHTML = `
+      <div class="two">
+        <section class="panel"><h2>เกณฑ์ลมสงบและช่วงความเร็ว</h2>
+          <dl class="facts"><dt>เกณฑ์ลมสงบ</dt><dd class="num">&lt; ${S.calm[0]} m/s</dd></dl>
+          <p class="hint en">${esc(S.calm[1])}</p>
+          ${table([["ช่วงที่", "l"], ["ขอบล่าง (m/s)"], ["ชื่อช่วง"]], S.classes.map(c => tr([td(c[0], "l"), td(c[1]), td(esc(c[2]))])), { short: true })}
+          <p class="hint en">${esc(S.class_note || "")}</p></section>
+        <section class="panel"><h2>สถานะรายชั่วโมง</h2>
+          ${table([["รหัส", "l"], ["ความหมาย", "l"]], S.status.map(s => tr([td(`${esc(s[0])} <span class="hint">${STATUS_TH[s[0]] || ""}</span>`, "l"), td(esc(s[1]), "src")])), { short: true })}
+          <h2>แหล่งข้อมูล</h2>
+          ${table([["รหัส", "l"], ["ความหมาย", "l"]], S.sources.map(s => tr([td(esc(s[0]), "l"), td(esc(s[1]), "src")])), { short: true })}</section>
+      </div>
+      <section class="panel"><h2>ทิศ 16 ทิศ</h2>
+        ${table([["ทิศ", "l"], ["มุมกลาง (°)"], ["ชื่อไทย", "l"]], D.sectors.map((s, i) => tr([td(s, "l"), td(i * 22.5), td(TH_DIR[s], "t")])), { short: true })}</section>`;
+  };
+
+  // ------------------------------------------------------------------ boot
+  function show(tab) {
+    if (!V[tab]) tab = "summary";
+    document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+    V[tab]();
+    const b = document.querySelector(`#tabs button[data-tab="${tab}"]`); if (b) b.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  WMO = new URLSearchParams(location.search).get("wmo") || "48565";
+  $("tabs").innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="false">${l}</button>`).join("");
+  $("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (location.hash.slice(1) === b.dataset.tab) show(b.dataset.tab); else location.hash = b.dataset.tab; });
+  window.addEventListener("hashchange", () => D && show(location.hash.slice(1)));
+
   fetch("wind-data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
-    DATA = d;
-    const st = d.stations[WMO];
-    if (!st) { document.getElementById("main").innerHTML = '<p class="notice">ไม่พบสนามบินนี้ <a href="wind.html">กลับไปเลือกสนามบิน</a></p>'; return; }
-    const name = NAMES[WMO] || st.name;
-    document.title = "ลม" + name;
-    document.getElementById("title").textContent = "ลม" + name;
-    let mx = 0;
-    st.rose.forEach(r => { mx = Math.max(mx, r.reduce((a, b) => a + b, 0) / st.summary.observed * 100); });
-    const card = stationCard(WMO, st, Math.ceil(mx / 5) * 5);
-    const rose = card.querySelector(".rose"), legend = card.querySelector(".legend");
-    const side = document.getElementById("rose-box");
-    side.innerHTML = "<h2>Wind rose</h2>"; side.appendChild(rose); side.appendChild(legend);
-    card.querySelector(".st-head h2").textContent = "สรุปช่วงนี้";
-    card.insertAdjacentHTML("beforeend", `<dl class="facts">
-      <dt>รหัสสถานี</dt><dd class="num">WMO ${WMO} · ICAO ${st.icao}</dd>
-      <dt>ผู้ดูแล</dt><dd>${st.operator === "Thai Meteorological Department" ? "กรมอุตุนิยมวิทยา" : st.operator}</dd>
-      <dt>ความสูงสถานี</dt><dd class="num">${st.elev} m เหนือระดับน้ำทะเล</dd>
-      <dt>เครื่องวัดลม</dt><dd class="num">สูง ${st.sensor} m จากพื้น</dd>
-      <dt>เปิดสถานี</dt><dd>${(([y, m, d]) => `${+d} ${["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."][m - 1]} ${+y + 543}`)(st.established.split("-"))}</dd></dl>`);
-    const box = document.getElementById("stations"); box.innerHTML = ""; box.appendChild(card);
-    drawHourly(WMO);
-  }).catch(() => {
-    document.getElementById("stations").innerHTML = '<p class="notice">โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง</p>';
-  });
+    D = d; ST = d.stations[WMO];
+    if (!ST) { $("view").innerHTML = '<p class="notice">ไม่พบสนามบินนี้ <a href="wind.html">กลับไปเลือกสนามบิน</a></p>'; return; }
+    const name = NAMES[WMO] || ST.name;
+    document.title = "ลม" + name; $("title").textContent = "ลม" + name;
+    show(location.hash.slice(1));
+  }).catch(() => { $("view").innerHTML = '<p class="notice">โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง</p>'; });
 })();
 </script>
 </body>
