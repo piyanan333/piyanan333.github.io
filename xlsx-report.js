@@ -1,5 +1,5 @@
 /* Builds the wind report workbook (same 12 sheets, layout and native Excel charts as the
-   original Excel report) from a station object produced by engine.js / wind-data.json.
+   earlier Excel layout) from a station object produced by engine.js / wind-data.json.
    Cells and styles: ExcelJS. Charts: chart XML written into the package with JSZip.
    Browser: WindXlsx.build(ExcelJS, JSZip, st, info) -> Promise<Uint8Array>. Node: module.exports. */
 (function (root) {
@@ -67,7 +67,7 @@
       const c = ws.getCell("A1"); c.value = `${name.toUpperCase()} (${idTxt}) — station information and wind data ${period}`;
       c.font = font({ size: 15, bold: true, color: { argb: WHITE } }); c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
       ws.getRow(1).height = 28; c.alignment = { vertical: "middle" };
-      note(ws, 2, 1, `Built by piyanan333.github.io from ${src}. Tables are values (the original workbook used live formulas); rules on the Settings sheet.`);
+      note(ws, 2, 1, `Built by piyanan333.github.io from ${src}. Tables are values; rules on the Settings sheet.`);
       let r = section(ws, 4, 1, "Station facts");
       header(ws, r, 1, ["Item", "Value", "Source"]); r++;
       r = rows(ws, r, 1, st.facts.map(f => [f[0], /^\d{4}-\d\d-\d\d$/.test(f[1] || "") ? xd(f[1]) : f[1], f[2]]));
@@ -293,7 +293,7 @@
     // ================================================================ Settings
     {
       const S = st.settings, ws = sheet("Settings", "FF898781", [20, 18, 16, 3, 14, 60]);
-      heading(ws, "Settings and lookup lists", "Rules used for every sheet in this file (values; the original workbook let you edit them).");
+      heading(ws, "Settings and lookup lists", "Rules used for every sheet in this file.");
       ws.getCell("A3").value = "Calm threshold (m/s)"; ws.getCell("B3").value = S.calm[0]; ws.getCell("C3").value = S.calm[1]; ws.getCell("C3").font = font({ size: 9, color: { argb: GREY } });
       header(ws, 5, 1, ["Speed class #", "Lower bound (m/s)", "Class label"]);
       rows(ws, 6, 1, S.classes); note(ws, 11, 1, S.class_note || "");

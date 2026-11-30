@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="ข้อมูลลมและอากาศรายชั่วโมงของสนามบิน จากข้อมูลตรวจวัดจริง ครบทุกตารางเหมือนรายงาน Excel">
+<meta name="description" content="ลม อุณหภูมิ ความชื้น ความกดอากาศ และฝนรายชั่วโมงของสถานีตรวจอากาศในไทย จากข้อมูลตรวจวัดจริง ดาวน์โหลดเป็น Excel หรือ CSV ได้">
 <title>ลมสนามบิน</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -209,7 +209,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     <button class="btn xl" type="button" id="dl-xlsx">รายงาน Excel (.xlsx)</button>
     <button class="btn" type="button" id="dl-hourly">CSV รายชั่วโมง</button>
     <button class="btn" type="button" id="dl-daily">CSV รายวัน</button>
-    <span class="msg" id="dl-msg">Excel มี 12 แท็บและกราฟ 12 กราฟ แบบเดียวกับรายงานเดิม</span>
+    <span class="msg" id="dl-msg">Excel มี 12 แท็บและกราฟ 12 กราฟ</span>
   </div>
   <div class="tabs" role="tablist" aria-label="หมวดข้อมูล" id="tabs"></div>
   <main id="view" class="view"><p class="loading">กำลังโหลดข้อมูล…</p></main>
@@ -628,7 +628,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
   const Q = new URLSearchParams(location.search);
   WMO = Q.get("wmo") || "48565";
-  const FROM = Q.get("from"), TO = Q.get("to"), EXCEL = ["2026-10-15", "2026-11-20"];
+  const FROM = Q.get("from"), TO = Q.get("to");
   const MIN = "2000-01-01", MAXDAYS = 3653;
   const todayL = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
   const addDays = (s, n) => new Date(Date.parse(s + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -668,12 +668,6 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
         </form>
         <p class="err" id="rf-err" hidden></p>
         <p class="hint">ใช้เวลาโหลดประมาณ 1 วินาทีต่อปีของข้อมูล ข้อมูลวัดจริงของวันนี้และเมื่อวานอาจยังเข้ามาไม่ครบ</p>
-      </section>
-      <section class="panel" ${BASE.generic ? "hidden" : ""}>
-        <h3>ชุดข้อมูลในรายงาน Excel</h3>
-        <p class="sub">15 ต.ค. – 20 พ.ย. 2569 ตัวเลขตรงกับไฟล์ Excel ที่ดาวน์โหลดเมื่อ 20 พ.ย. 2569 ไม่ต้องดึงข้อมูลใหม่</p>
-        <div class="row-actions"><button class="btn" type="button" id="excel-set">เปิดชุดข้อมูลในรายงาน</button>
-          <button class="btn" type="button" id="excel-live">ช่วงเดียวกัน แต่ดึงข้อมูลล่าสุด</button></div>
       </section>`;
     document.querySelectorAll(".presets button").forEach(b => { b.onclick = () => { const p = P[+b.dataset.i]; go(p[1], p[2]); }; });
     $("rf").addEventListener("submit", e => {
@@ -682,8 +676,6 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
       if (msg) { $("rf-err").textContent = msg; $("rf-err").hidden = false; return; }
       go(f, t2);
     });
-    $("excel-set").onclick = () => go(EXCEL[0], EXCEL[1]);
-    $("excel-live").onclick = () => go(EXCEL[0], EXCEL[1], "&src=live");
     if (window.FX) FX.enter($("view"));
   }
 
@@ -743,15 +735,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
   function liveView() {
     $("subtitle").innerHTML = `${thDate(FROM)} – ${thDate(TO)} · เวลาไทย (UTC+7) · <a href="?wmo=${WMO}">เปลี่ยนช่วงวันที่</a>`;
-    const isExcel = !BASE.generic && FROM === EXCEL[0] && TO === EXCEL[1] && Q.get("src") !== "live";
     const setSrc = html => { let el = $("srcline"); if (!el) { el = document.createElement("p"); el.id = "srcline"; el.className = "srcline"; $("subtitle").after(el); } el.innerHTML = html; };
-    if (isExcel) {
-      ST = BASE; ST.range = EXCEL;
-      setSrc(`ข้อมูลชุดเดียวกับรายงาน Excel (ดาวน์โหลดจาก Meteostat เมื่อ 20 พ.ย. 2569) · <a href="?wmo=${WMO}&from=${FROM}&to=${TO}&src=live">ดึงข้อมูลล่าสุดของช่วงนี้</a>`);
-      SOURCE = "Meteostat hourly data (same data set as the original report, downloaded 20 Nov 2026)";
-      showDownloads();
-      show(location.hash.slice(1)); return;
-    }
     const years = +TO.slice(0, 4) - +FROM.slice(0, 4) + 1;
     $("view").innerHTML = `<section class="panel progress"><h2>กำลังดึงข้อมูลจาก Meteostat…</h2>
       <p class="sub" id="pg-text">เตรียมดาวน์โหลด ${years} ไฟล์</p><div class="bar-track"><div class="bar-fill" id="pg-bar"></div></div></section>`;
@@ -770,13 +754,10 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
       showDownloads();
       show(location.hash.slice(1));
     }).catch(err => {
-      const inExcel = !BASE.generic && FROM >= EXCEL[0] && TO <= EXCEL[1];
       $("view").innerHTML = `<section class="panel"><p class="notice">ดึงข้อมูลจาก Meteostat ไม่สำเร็จ (${esc(err.message || err)})</p>
         <div class="row-actions"><button class="btn primary" type="button" id="retry">ลองใหม่</button>
-        ${inExcel ? `<button class="btn" type="button" id="fallback">ใช้ชุดข้อมูลในรายงาน Excel แทน</button>` : ""}
         <a class="btn" href="?wmo=${WMO}">เปลี่ยนช่วงวันที่</a></div></section>`;
       $("retry").onclick = () => location.reload();
-      if (inExcel) $("fallback").onclick = () => go(EXCEL[0], EXCEL[1]);
     });
   }
 

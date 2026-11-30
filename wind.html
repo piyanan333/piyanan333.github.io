@@ -170,7 +170,7 @@ a.stn.none { opacity: .62; }
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const TH = { "48565": "สนามบินภูเก็ต · มีรายงานตัวอย่างใน Excel", "48563": "สนามบินกระบี่ · มีรายงานตัวอย่างใน Excel" };
+  const TH = { "48565": "สนามบินภูเก็ต", "48563": "สนามบินกระบี่" };
   const BOUNDS = [[5.4, 97.2], [20.6, 105.8]];
   const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
   const thDate = s => { if (!s) return "–"; const [y, m, d] = s.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y + 543}`; };
