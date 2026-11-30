@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="ทิศทางและความเร็วลมรายชั่วโมงที่สนามบินภูเก็ตและกระบี่ 15 ต.ค. – 20 พ.ย. 2569 จากข้อมูลตรวจวัดจริง">
+<title>ลมสนามบินภูเก็ตและกระบี่</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: two station sheets side by side (numbers + wind rose), then a full-width hourly record with coverage strip, then sources. */
+:root {
+  --bg: #f3f5f4;
+  --panel: #ffffff;
+  --ink: #17262b;
+  --muted: #5b6b70;
+  --line: #d5dddc;
+  --grid: #e4e9e8;
+  --accent: #0e6b74;
+  --accent-soft: #e0efef;
+  --accent-ink: #ffffff;
+  --model: #9aa5a8;
+  --miss: #e9d9bf;
+  --warn: #9a5a00;
+  --warn-soft: #fbefd9;
+  --c1: #c4e2e3; --c2: #86c1c4; --c3: #4a9ca2; --c4: #1d7480; --c5: #0b4a54;
+  --font-body: "IBM Plex Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+  --font-num: "IBM Plex Mono", Consolas, "Courier New", monospace;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111a1c; --panel: #192427; --ink: #e3ecec; --muted: #93a6a9; --line: #2c3c40; --grid: #22302f;
+    --accent: #4fb8c1; --accent-soft: #1d3a3e; --accent-ink: #0c1a1c; --model: #6d7b7e; --miss: #3d3322;
+    --warn: #f0b45a; --warn-soft: #3a2c14;
+    --c1: #1f4a4e; --c2: #2f7177; --c3: #4c9aa0; --c4: #7cc3c7; --c5: #c3e8e9;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111a1c; --panel: #192427; --ink: #e3ecec; --muted: #93a6a9; --line: #2c3c40; --grid: #22302f;
+  --accent: #4fb8c1; --accent-soft: #1d3a3e; --accent-ink: #0c1a1c; --model: #6d7b7e; --miss: #3d3322;
+  --warn: #f0b45a; --warn-soft: #3a2c14;
+  --c1: #1f4a4e; --c2: #2f7177; --c3: #4c9aa0; --c4: #7cc3c7; --c5: #c3e8e9;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 26px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; line-height: 1.3; }
+h1 { font-size: 1.75rem; font-weight: 700; }
+h2 { font-size: 1.2rem; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; }
+.sub { color: var(--muted); max-width: 68ch; margin-top: 6px; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+nav.site { display: flex; gap: 6px; flex-wrap: wrap; font-size: .92rem; }
+nav.site a { color: var(--accent); text-decoration: none; padding: 3px 12px; border-radius: 999px; border: 1.5px solid var(--line); }
+nav.site a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+nav.site a:focus-visible, .seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; min-width: 0; }
+.stations { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 820px) { .stations { grid-template-columns: minmax(0, 1fr); } }
+.st { display: grid; gap: 14px; align-content: start; }
+.st-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.codes { color: var(--muted); font-size: .85rem; }
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.fig { display: grid; gap: 0; }
+.fig .k { font-size: .8rem; color: var(--muted); }
+.fig .v { font: 500 1.35rem var(--font-num); font-variant-numeric: tabular-nums; }
+.fig .v small { font-size: .7em; color: var(--muted); }
+.cover { display: grid; gap: 4px; font-size: .85rem; }
+.cover-bar { height: 8px; border-radius: 99px; background: var(--miss); overflow: hidden; }
+.cover-bar i { display: block; height: 100%; background: var(--accent); }
+.notice { border-radius: 8px; padding: 8px 12px; background: var(--warn-soft); color: var(--warn); font-size: .88rem; }
+.rose svg { width: 100%; max-width: 380px; height: auto; display: block; margin: 0 auto; }
+.rose text { font-family: var(--font-num); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .82rem; color: var(--muted); justify-content: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+
+.chart-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { font: 500 .9rem var(--font-body); padding: 6px 16px; border: 0; background: var(--panel); color: var(--ink); cursor: pointer; }
+.seg button + button { border-left: 1.5px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.chart-box { overflow-x: auto; margin-top: 12px; }
+.chart-box svg { display: block; width: 100%; min-width: 680px; height: auto; }
+.chart-box text { font-family: var(--font-num); }
+.readout { font-size: .88rem; color: var(--muted); min-height: 1.5em; margin-top: 6px; }
+.readout b { color: var(--ink); font-weight: 500; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .84rem; color: var(--muted); margin-top: 8px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key .ln { width: 20px; height: 0; border-top: 2px solid var(--accent); }
+.key .ln.dash { border-top: 2px dashed var(--model); }
+.key .bx { width: 14px; height: 10px; background: var(--miss); }
+
+.notes { display: grid; gap: 10px; font-size: .92rem; }
+.notes ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; max-width: 75ch; }
+.notes a { color: var(--accent); }
+.loading { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="site" aria-label="เครื่องมือในเว็บนี้">
+    <a href="./">แปลงพิกัด</a>
+    <a href="wind.html" aria-current="page">ลมสนามบิน</a>
+  </nav>
+
+  <header>
+    <h1>ลมสนามบินภูเก็ตและกระบี่</h1>
+    <p class="sub">ทิศทางและความเร็วลมรายชั่วโมง 15 ต.ค. – 20 พ.ย. 2569 (เวลาไทย) จากรายงานอากาศของสนามบิน ตัวเลขทุกตัวคิดจากชั่วโมงที่ตรวจวัดจริงเท่านั้น ชั่วโมงที่ไม่มีรายงานไม่ถูกนำมาคิด</p>
+  </header>
+
+  <section class="stations" id="stations">
+    <p class="loading">กำลังโหลดข้อมูล…</p>
+  </section>
+
+  <section class="panel">
+    <div class="chart-head">
+      <div>
+        <h2>ความเร็วลมรายชั่วโมง</h2>
+        <p class="sub">แถบสีอ่อนด้านล่างคือวันที่ไม่มีข้อมูลวัดบางชั่วโมง เลื่อนเมาส์หรือแตะบนกราฟเพื่อดูค่า</p>
+      </div>
+      <div class="seg" role="group" aria-label="เลือกสถานี">
+        <button type="button" id="btn-48565" aria-pressed="true">ภูเก็ต</button>
+        <button type="button" id="btn-48563" aria-pressed="false">กระบี่</button>
+      </div>
+    </div>
+    <div class="chart-box"><svg id="hourly" viewBox="0 0 1000 300" role="img" aria-label="กราฟความเร็วลมรายชั่วโมง"></svg></div>
+    <p class="readout" id="readout">&nbsp;</p>
+    <div class="key">
+      <span><i class="ln"></i>วัดจริง</span>
+      <span><i class="ln dash"></i>ค่าจากแบบจำลอง เฉพาะชั่วโมงที่ไม่มีรายงาน (ไม่ใช้คิดสถิติ)</span>
+      <span><i class="bx"></i>สัดส่วนชั่วโมงที่ไม่มีรายงานในวันนั้น</span>
+    </div>
+  </section>
+
+  <section class="panel notes">
+    <h2>ที่มาของข้อมูลและวิธีคิด</h2>
+    <ul>
+      <li>ข้อมูลรายชั่วโมงจาก <a href="https://meteostat.net" target="_blank" rel="noopener">Meteostat</a> (สัญญาอนุญาต CC BY-NC 4.0) ซึ่งรวบรวมจากรายงาน METAR และ SYNOP ของกรมอุตุนิยมวิทยา ดาวน์โหลดเมื่อ 20 พ.ย. 2569</li>
+      <li>ข้อมูลสถานีจาก <a href="https://oscar.wmo.int/surface/" target="_blank" rel="noopener">WMO OSCAR/Surface</a> · ภูเก็ต WMO 48565 / VTSP · กระบี่ WMO 48563 / VTSG · เครื่องวัดลมสูง 10 m จากพื้น</li>
+      <li>Meteostat เติมชั่วโมงที่ไม่มีรายงานด้วยค่าพยากรณ์ของ MET Norway หน้านี้ตัดค่าเหล่านั้นออกจากสถิติทั้งหมด และแสดงเป็นเส้นประในกราฟเพื่อเทียบเท่านั้น</li>
+      <li>ทิศลมคือทิศที่ลม<b>พัดมาจาก</b> แบ่ง 16 ทิศ · ลมสงบ (calm) คือต่ำกว่า 0.5 m/s · VRB คือลมเบาที่ทิศไม่แน่นอน ไม่มีทิศ · ร้อยละใน wind rose คิดจากชั่วโมงที่วัดจริงทั้งหมด (รวมลมสงบและ VRB)</li>
+      <li>ช่วงข้อมูลสั้นเพียง 37 วันในช่วงเปลี่ยนมรสุม ใช้ดูสภาพลมช่วงนี้ได้ แต่ไม่ใช่สถิติลมทั้งปีหรือค่าลมออกแบบ</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(() => {
+  const NAMES = { "48565": "สนามบินภูเก็ต", "48563": "สนามบินกระบี่" };
+  const TH = { N:"เหนือ", NNE:"เหนือค่อนตะวันออกเฉียงเหนือ", NE:"ตะวันออกเฉียงเหนือ", ENE:"ตะวันออกค่อนเหนือ", E:"ตะวันออก",
+    ESE:"ตะวันออกค่อนใต้", SE:"ตะวันออกเฉียงใต้", SSE:"ใต้ค่อนตะวันออก", S:"ใต้", SSW:"ใต้ค่อนตะวันตก", SW:"ตะวันตกเฉียงใต้",
+    WSW:"ตะวันตกค่อนใต้", W:"ตะวันตก", WNW:"ตะวันตกค่อนเหนือ", NW:"ตะวันตกเฉียงเหนือ", NNW:"เหนือค่อนตะวันตก" };
+  const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+  const CLS = ["var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)"];
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, a, parent, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
+  const pct = v => (v * 100).toFixed(1) + "%";
+  const thDay = s => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
+  let DATA = null, CUR = "48565";
+
+  function roseSvg(st, scaleMax) {
+    const svg = el("svg", { viewBox: "0 0 360 360", role: "img", "aria-label": "wind rose" });
+    const C = 180, R = 140, r0 = 18;
+    const rad = p => r0 + (R - r0) * p / scaleMax;
+    for (let p = 5; p <= scaleMax; p += 5) {
+      el("circle", { cx: C, cy: C, r: rad(p), fill: "none", stroke: "var(--grid)", "stroke-width": 1 }, svg);
+      const la = 157.5 * Math.PI / 180; // label the rings along SSE, where both stations have little wind
+      el("text", { x: C + rad(p) * Math.sin(la) + 3, y: C - rad(p) * Math.cos(la) + 3, "font-size": 9.5, fill: "var(--muted)" }, svg, p + "%");
+    }
+    const obs = st.summary.observed, n = DATA.sectors.length, half = Math.PI / n * 0.82;
+    DATA.sectors.forEach((s, i) => {
+      const a = i * 2 * Math.PI / n;
+      let cum = 0;
+      st.rose[i].forEach((cnt, k) => {
+        if (!cnt) return;
+        const p0 = cum, p1 = cum + cnt / obs * 100; cum = p1;
+        const ra = rad(p0), rb = rad(p1);
+        const pt = (rr, aa) => `${(C + rr * Math.sin(aa)).toFixed(2)},${(C - rr * Math.cos(aa)).toFixed(2)}`;
+        el("path", { d: `M${pt(ra, a - half)} L${pt(rb, a - half)} A${rb},${rb} 0 0 1 ${pt(rb, a + half)} L${pt(ra, a + half)} A${ra},${ra} 0 0 0 ${pt(ra, a - half)} Z`,
+          fill: CLS[k], stroke: "var(--panel)", "stroke-width": 0.6 }, svg);
+      });
+      if (i % 2 === 0) {
+        const lr = R + 14;
+        el("text", { x: C + lr * Math.sin(a), y: C - lr * Math.cos(a) + 4, "text-anchor": "middle", "font-size": 12, "font-weight": i % 4 === 0 ? 600 : 400, fill: "var(--ink)" }, svg, s);
+      }
+    });
+    el("circle", { cx: C, cy: C, r: r0, fill: "var(--panel)", stroke: "var(--line)" }, svg);
+    el("text", { x: C, y: C - 1, "text-anchor": "middle", "font-size": 9, fill: "var(--muted)" }, svg, "สงบ");
+    el("text", { x: C, y: C + 10, "text-anchor": "middle", "font-size": 9.5, fill: "var(--ink)" }, svg, pct(st.summary.calm));
+    return svg;
+  }
+
+  function stationCard(wmo, st, scaleMax) {
+    const s = st.summary, cov = s.observed / s.hours;
+    const sec = document.createElement("article");
+    sec.className = "panel st";
+    sec.innerHTML = `
+      <div class="st-head"><h2>${NAMES[wmo]}</h2><span class="codes num">WMO ${wmo} · ${st.icao}</span></div>
+      <div class="figs">
+        <div class="fig"><span class="k">ความเร็วเฉลี่ย</span><span class="v">${s.mean.toFixed(1)}<small> m/s</small></span></div>
+        <div class="fig"><span class="k">สูงสุดรายชั่วโมง</span><span class="v">${s.max.toFixed(1)}<small> m/s</small></span></div>
+        <div class="fig"><span class="k">ลมพัดมาจากทิศ</span><span class="v">${s.prevailing}<small> ${pct(s.prev_share)}</small></span></div>
+        <div class="fig"><span class="k">ลมสงบ &lt; 0.5 m/s</span><span class="v">${pct(s.calm)}</span></div>
+        <div class="fig"><span class="k">ลมเบาไม่มีทิศ (VRB)</span><span class="v">${pct(s.vrb)}</span></div>
+        <div class="fig"><span class="k">เทียบเป็น km/h</span><span class="v">${(s.mean * 3.6).toFixed(1)}<small> / ${(s.max * 3.6).toFixed(1)}</small></span></div>
+      </div>
+      <p class="sub" style="margin:0">ทิศที่พบบ่อยที่สุด: ลม${TH[s.prevailing]}</p>
+      <div class="cover"><span>มีข้อมูลวัดจริง <b class="num">${s.observed}</b> จาก <span class="num">${s.hours}</span> ชั่วโมง (${pct(cov)})</span>
+        <div class="cover-bar"><i style="width:${(cov * 100).toFixed(1)}%"></i></div></div>
+      ${cov < 0.8 ? `<p class="notice">สถานีนี้ขาดข้อมูลเกือบครึ่ง โดยเฉพาะช่วงปลายเดือน พ.ย. ใช้ตัวเลขด้วยความระวัง</p>` : ""}
+      <div class="rose"></div>`;
+    sec.querySelector(".rose").appendChild(roseSvg(st, scaleMax));
+    const lg = document.createElement("div"); lg.className = "legend";
+    const labs = ["0.5–2.1", "2.1–3.6", "3.6–5.7", "5.7–8.8", "≥ 8.8"];
+    lg.innerHTML = labs.map((l, k) => `<span><i style="background:${CLS[k]}"></i>${l}</span>`).join("") + "<span>m/s</span>";
+    sec.appendChild(lg);
+    return sec;
+  }
+
+  function drawHourly(wmo) {
+    const svg = document.getElementById("hourly"); svg.innerHTML = "";
+    const st = DATA.stations[wmo], H = st.hours, N = H.length;
+    const W = 1000, L = 40, Rr = 12, T = 12, B = 230, CB = 262;
+    const X = i => L + (W - L - Rr) * i / (N - 1);
+    const vmax = 10, Y = v => B - (B - T) * v / vmax;
+    for (let v = 0; v <= vmax; v += 2) {
+      el("line", { x1: L, x2: W - Rr, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }, svg);
+      el("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, svg, v);
+    }
+    el("text", { x: L, y: T - 2, "font-size": 11, fill: "var(--muted)" }, svg, "m/s");
+    // daily coverage strip + date ticks
+    for (let d = 0; d * 24 < N; d++) {
+      const slice = H.slice(d * 24, d * 24 + 24), miss = slice.filter(h => h[3] === "M").length / slice.length;
+      const x0 = X(d * 24), x1 = X(Math.min(N - 1, d * 24 + 24));
+      if (miss > 0) el("rect", { x: x0, y: CB - 22 * miss, width: Math.max(1, x1 - x0 - 1), height: 22 * miss, fill: "var(--miss)" }, svg);
+      const day = slice[0][0];
+      if (d % 7 === 0) {
+        el("line", { x1: x0, x2: x0, y1: T, y2: B, stroke: "var(--grid)" }, svg);
+        el("text", { x: x0 + 3, y: CB + 16, "font-size": 11, fill: "var(--muted)" }, svg, thDay(day));
+      }
+    }
+    el("line", { x1: L, x2: W - Rr, y1: CB, y2: CB, stroke: "var(--line)" }, svg);
+    el("line", { x1: L, x2: W - Rr, y1: B, y2: B, stroke: "var(--line)" }, svg);
+    // model fill (dashed) and measured (solid), each broken where absent
+    const path = (idx, cls) => { let d = "", on = false;
+      H.forEach((h, i) => { const v = h[idx]; if (v == null) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + "," + Y(Math.min(v, vmax)).toFixed(1); on = true; });
+      return d; };
+    // bridge model segments to neighbouring measured points so the dashed line connects
+    const bridged = H.map((h, i) => h[3] === "M" ? h[6] : ((H[i - 1] && H[i - 1][3] === "M") || (H[i + 1] && H[i + 1][3] === "M") ? h[1] : null));
+    let dm = "", on = false;
+    bridged.forEach((v, i) => { if (v == null) { on = false; return; } dm += (on ? "L" : "M") + X(i).toFixed(1) + "," + Y(Math.min(v, vmax)).toFixed(1); on = true; });
+    el("path", { d: dm, fill: "none", stroke: "var(--model)", "stroke-width": 1.2, "stroke-dasharray": "4 3" }, svg);
+    el("path", { d: path(1), fill: "none", stroke: "var(--accent)", "stroke-width": 1.3, "stroke-linejoin": "round" }, svg);
+    // max marker
+    let im = 0; H.forEach((h, i) => { if (h[1] != null && h[1] > (H[im][1] ?? -1)) im = i; });
+    el("circle", { cx: X(im), cy: Y(H[im][1]), r: 4, fill: "var(--accent)", stroke: "var(--panel)", "stroke-width": 1.5 }, svg);
+    el("text", { x: X(im) + (im > N * 0.8 ? -8 : 8), y: Y(H[im][1]) + 4, "text-anchor": im > N * 0.8 ? "end" : "start", "font-size": 11, fill: "var(--ink)" }, svg, `สูงสุด ${H[im][1].toFixed(1)} m/s`);
+    // hover
+    const cur = el("line", { x1: 0, x2: 0, y1: T, y2: B, stroke: "var(--ink)", "stroke-width": 1, opacity: 0 }, svg);
+    const hit = el("rect", { x: L, y: T, width: W - L - Rr, height: CB - T, fill: "transparent" }, svg);
+    const out = document.getElementById("readout");
+    const show = ev => {
+      const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      const i = Math.max(0, Math.min(N - 1, Math.round((p.x - L) / (W - L - Rr) * (N - 1))));
+      const h = H[i]; cur.setAttribute("x1", X(i)); cur.setAttribute("x2", X(i)); cur.setAttribute("opacity", .35);
+      const when = `${thDay(h[0])} ${h[0].slice(11)}:00 น.`;
+      out.innerHTML = h[3] === "M"
+        ? `<b>${when}</b> · ไม่มีรายงาน` + (h[6] != null ? ` · แบบจำลอง ${h[6].toFixed(1)} m/s` : "")
+        : `<b>${when}</b> · ${h[1].toFixed(1)} m/s (${(h[1] * 3.6).toFixed(1)} km/h)` +
+          (h[3] === "C" ? " · ลมสงบ" : h[3] === "V" ? " · ทิศไม่แน่นอน (VRB)" : ` · จากทิศ ${h[2]}°`) +
+          (h[4] != null ? ` · ${h[4]} °C` : "") + (h[5] != null ? ` · ความชื้น ${h[5]}%` : "");
+    };
+    hit.addEventListener("pointermove", show);
+    hit.addEventListener("pointerdown", show);
+    hit.addEventListener("pointerleave", () => cur.setAttribute("opacity", 0));
+    out.innerHTML = "&nbsp;";
+  }
+
+  function pick(wmo) {
+    CUR = wmo;
+    ["48565", "48563"].forEach(w => document.getElementById("btn-" + w).setAttribute("aria-pressed", String(w === wmo)));
+    drawHourly(wmo);
+  }
+
+  fetch("wind-data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+    DATA = d;
+    const box = document.getElementById("stations"); box.innerHTML = "";
+    let mx = 0;
+    Object.values(d.stations).forEach(st => st.rose.forEach(r => { mx = Math.max(mx, r.reduce((a, b) => a + b, 0) / st.summary.observed * 100); }));
+    const scaleMax = Math.ceil(mx / 5) * 5;
+    ["48565", "48563"].forEach(w => box.appendChild(stationCard(w, d.stations[w], scaleMax)));
+    ["48565", "48563"].forEach(w => document.getElementById("btn-" + w).addEventListener("click", () => pick(w)));
+    pick(CUR);
+  }).catch(() => {
+    document.getElementById("stations").innerHTML = '<p class="notice">โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง</p>';
+  });
+})();
+</script>
+</body>
+</html>
