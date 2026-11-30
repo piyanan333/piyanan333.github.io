@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="engine.js"></script>
+<script src="xlsx-report.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
@@ -173,6 +174,14 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .progress .bar-fill { height: 100%; width: 0; background: var(--accent); transition: width .3s ease; }
 .srcline { font-size: .85rem; color: var(--muted); margin-top: 2px; }
 .srcline a { font-weight: 500; }
+.dlbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+.dlbar .lbl { font-weight: 600; margin-right: 4px; }
+.dlbar .btn { display: inline-flex; align-items: center; gap: 6px; }
+.dlbar .btn.xl { background: #1d6f42; border-color: #1d6f42; color: #fff; }
+.dlbar .btn.xl:hover { filter: brightness(1.1); background: #1d6f42; }
+.dlbar .btn:disabled { opacity: .5; cursor: not-allowed; }
+.dlbar .msg { color: var(--muted); font-size: .86rem; flex-basis: 100%; }
+.dlbar .msg.ok { color: var(--ok); } .dlbar .msg.bad { color: var(--bad); }
 .map { height: 320px; border-radius: 8px; border: 1px solid var(--line); z-index: 0; }
 .map-key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .84rem; color: var(--muted); }
 .map-key span { display: inline-flex; align-items: center; gap: 6px; }
@@ -187,7 +196,6 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     <a href="./">หน้าแรก</a>
     <a href="coordinate.html">แปลงพิกัด</a>
     <a href="wind.html" aria-current="page">ลมสนามบิน</a>
-    <a href="download.html">ดาวน์โหลด</a>
   </nav>
 
   <header>
@@ -196,6 +204,13 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     <p class="sub" id="subtitle">15 ต.ค. – 20 พ.ย. 2569 · เวลาไทย (UTC+7) · ตัวเลขทุกตัวคิดจากชั่วโมงที่ตรวจวัดจริงเท่านั้น ยกเว้นแท็บฝน</p>
   </header>
 
+  <div class="dlbar" id="dlbar" hidden>
+    <span class="lbl">ดาวน์โหลดข้อมูลช่วงนี้</span>
+    <button class="btn xl" type="button" id="dl-xlsx">รายงาน Excel (.xlsx)</button>
+    <button class="btn" type="button" id="dl-hourly">CSV รายชั่วโมง</button>
+    <button class="btn" type="button" id="dl-daily">CSV รายวัน</button>
+    <span class="msg" id="dl-msg">Excel มี 12 แท็บและกราฟ 12 กราฟ แบบเดียวกับรายงานเดิม</span>
+  </div>
   <div class="tabs" role="tablist" aria-label="หมวดข้อมูล" id="tabs"></div>
   <main id="view" class="view"><p class="loading">กำลังโหลดข้อมูล…</p></main>
 </div>
@@ -688,13 +703,51 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     "48563": ["Meteostat ไม่ได้เชื่อมสถานี 48563 กับรหัสสนามบิน VTSG จึงไม่มี METAR ของกระบี่ ค่าวัดจริงทั้งหมดมาจาก GHCNh ซึ่งมาช้าและขาดเป็นช่วงๆ"],
   };
 
+  // ---------------------------------------------------------------- downloads of the data on screen
+  const NAME_EN = { "48565": ["Phuket Airport", "Phuket"], "48563": ["Krabi", "Krabi"] };
+  let SOURCE = "Meteostat hourly data";
+  const loadScript = src => new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("โหลดไลบรารีไม่สำเร็จ")); document.head.appendChild(s); });
+  function saveBlob(blob, name) {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function showDownloads() {
+    $("dlbar").hidden = false;
+    const msg = (t, cls = "") => { $("dl-msg").textContent = t; $("dl-msg").className = "msg " + cls; };
+    const days = ST.daily.length, city = (NAME_EN[WMO] || [ST.name, ST.name])[1], icao = ST.icao;
+    const base = `${city}_${WMO}_${icao}_Wind_${FROM}_to_${TO}`;
+    if (days > 1097) { $("dl-xlsx").disabled = true; $("dl-xlsx").title = "Excel ได้ไม่เกิน 3 ปีต่อไฟล์"; msg("ช่วงนี้ยาวเกิน 3 ปี ดาวน์โหลด Excel ไม่ได้ ใช้ CSV แทน หรือเลือกช่วงให้สั้นลง"); }
+    $("dl-hourly").onclick = () => { download(`${base}_hourly.csv`, HOURLY_HEAD, ST.hourly); msg(`ดาวน์โหลด ${base}_hourly.csv แล้ว`, "ok"); };
+    $("dl-daily").onclick = () => {
+      download(`${base}_daily.csv`, ["Date (local)", "Hours", "Observed h", "Missing h", "Calm h", "VRB h", "Mean speed (m/s)", "Max speed (m/s)", "Mean speed (km/h)", "Max speed (km/h)", "Max gust (Meteostat value *)", "Prevailing from", "Prevailing share"], ST.daily);
+      msg(`ดาวน์โหลด ${base}_daily.csv แล้ว`, "ok");
+    };
+    $("dl-xlsx").onclick = async () => {
+      const b = $("dl-xlsx"); b.disabled = true; const old = b.textContent; b.textContent = "กำลังสร้างไฟล์…";
+      try {
+        msg("โหลดตัวสร้าง Excel…");
+        await Promise.all([loadScript("https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"), loadScript("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js")]);
+        msg(`สร้างไฟล์ Excel จาก ${ST.hourly.length.toLocaleString()} ชั่วโมง…`);
+        await new Promise(r => setTimeout(r, 30));
+        const st = Object.assign({}, ST, { range: [FROM, TO] });
+        const u8 = await WindXlsx.build(ExcelJS, JSZip, st, { wmo: WMO, nameEn: (NAME_EN[WMO] || [ST.name])[0], source: SOURCE, obsLabel: WindEngine.obsLabel(st) });
+        const blob = new Blob([u8], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        saveBlob(blob, base + ".xlsx");
+        msg(`ดาวน์โหลด ${base}.xlsx แล้ว (${(blob.size / 1024 / 1024).toFixed(1)} MB)`, "ok");
+      } catch (e) { msg("สร้างไฟล์ไม่สำเร็จ: " + (e.message || e), "bad"); }
+      b.textContent = old; b.disabled = false;
+    };
+  }
+
   function liveView() {
     $("subtitle").innerHTML = `${thDate(FROM)} – ${thDate(TO)} · เวลาไทย (UTC+7) · <a href="?wmo=${WMO}">เปลี่ยนช่วงวันที่</a>`;
     const isExcel = FROM === EXCEL[0] && TO === EXCEL[1] && Q.get("src") !== "live";
     const setSrc = html => { let el = $("srcline"); if (!el) { el = document.createElement("p"); el.id = "srcline"; el.className = "srcline"; $("subtitle").after(el); } el.innerHTML = html; };
     if (isExcel) {
       ST = BASE; ST.range = EXCEL;
-      setSrc(`ข้อมูลชุดเดียวกับรายงาน Excel (ดาวน์โหลดจาก Meteostat เมื่อ 20 พ.ย. 2569) · <a href="?wmo=${WMO}&from=${FROM}&to=${TO}&src=live">ดึงข้อมูลล่าสุดของช่วงนี้</a> · <a href="download.html?wmo=${WMO}&from=${FROM}&to=${TO}">ดาวน์โหลด Excel</a>`);
+      setSrc(`ข้อมูลชุดเดียวกับรายงาน Excel (ดาวน์โหลดจาก Meteostat เมื่อ 20 พ.ย. 2569) · <a href="?wmo=${WMO}&from=${FROM}&to=${TO}&src=live">ดึงข้อมูลล่าสุดของช่วงนี้</a>`);
+      SOURCE = "Meteostat hourly data (same data set as the original report, downloaded 20 Nov 2026)";
+      showDownloads();
       show(location.hash.slice(1)); return;
     }
     const years = +TO.slice(0, 4) - +FROM.slice(0, 4) + 1;
@@ -710,7 +763,9 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     }).then(rows => {
       const R = WindEngine.compute(rows, FROM, TO, { wmo: WMO, fetched, scale: BASE.reliability.scale, refs: BASE.reliability.refs, stationIssues: STATION_NOTES[WMO] || [] });
       ST = Object.assign({}, BASE, R, { period: periodRows(R) });
-      setSrc(`ข้อมูลสดจาก Meteostat · ดึงเมื่อ ${fetched} · <a href="download.html?wmo=${WMO}&from=${FROM}&to=${TO}">ดาวน์โหลด Excel ช่วงนี้</a>`);
+      setSrc(`ข้อมูลสดจาก Meteostat · ดึงเมื่อ ${fetched}`);
+      SOURCE = `Meteostat hourly data https://data.meteostat.net/hourly/<year>/${WMO}.csv.gz (fetched ${new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })})`;
+      showDownloads();
       show(location.hash.slice(1));
     }).catch(err => {
       const inExcel = FROM >= EXCEL[0] && TO <= EXCEL[1];
