@@ -187,6 +187,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     <a href="./">หน้าแรก</a>
     <a href="coordinate.html">แปลงพิกัด</a>
     <a href="wind.html" aria-current="page">ลมสนามบิน</a>
+    <a href="download.html">ดาวน์โหลด</a>
   </nav>
 
   <header>
@@ -693,7 +694,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     const setSrc = html => { let el = $("srcline"); if (!el) { el = document.createElement("p"); el.id = "srcline"; el.className = "srcline"; $("subtitle").after(el); } el.innerHTML = html; };
     if (isExcel) {
       ST = BASE; ST.range = EXCEL;
-      setSrc(`ข้อมูลชุดเดียวกับรายงาน Excel (ดาวน์โหลดจาก Meteostat เมื่อ 20 พ.ย. 2569) · <a href="?wmo=${WMO}&from=${FROM}&to=${TO}&src=live">ดึงข้อมูลล่าสุดของช่วงนี้</a>`);
+      setSrc(`ข้อมูลชุดเดียวกับรายงาน Excel (ดาวน์โหลดจาก Meteostat เมื่อ 20 พ.ย. 2569) · <a href="?wmo=${WMO}&from=${FROM}&to=${TO}&src=live">ดึงข้อมูลล่าสุดของช่วงนี้</a> · <a href="download.html?wmo=${WMO}&from=${FROM}&to=${TO}">ดาวน์โหลด Excel</a>`);
       show(location.hash.slice(1)); return;
     }
     const years = +TO.slice(0, 4) - +FROM.slice(0, 4) + 1;
@@ -709,7 +710,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     }).then(rows => {
       const R = WindEngine.compute(rows, FROM, TO, { wmo: WMO, fetched, scale: BASE.reliability.scale, refs: BASE.reliability.refs, stationIssues: STATION_NOTES[WMO] || [] });
       ST = Object.assign({}, BASE, R, { period: periodRows(R) });
-      setSrc(`ข้อมูลสดจาก Meteostat · ดึงเมื่อ ${fetched}`);
+      setSrc(`ข้อมูลสดจาก Meteostat · ดึงเมื่อ ${fetched} · <a href="download.html?wmo=${WMO}&from=${FROM}&to=${TO}">ดาวน์โหลด Excel ช่วงนี้</a>`);
       show(location.hash.slice(1));
     }).catch(err => {
       const inExcel = FROM >= EXCEL[0] && TO <= EXCEL[1];

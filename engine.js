@@ -223,6 +223,31 @@
       reliability: { rows: rel, scale: meta.scale || [], issues, refs: meta.refs || [] }, range: [from, to], live: true };
   }
 
-  const api = { load, compute, parseCSV, SECT, isModel, local, UTC_OFF };
+  // ------------------------------------------------------------------ shared helpers for pages
+  const STATION_NOTES = {
+    "48565": ["ตำแหน่งสถานี: WMO OSCAR และ API ของกรมอุตุนิยมวิทยาให้พิกัด 8.1450 N, 98.3144 E ส่วน Meteostat ให้ 8.1167 N, 98.3167 E บนสนามบิน ค่าลมมาจาก METAR ของสนามบิน ตำแหน่งเครื่องวัดจริงยังไม่ได้ยืนยัน",
+      "ลมกระโชก: Meteostat ระบุหน่วย km/h แต่ METAR รายงานลมกระโชกเมื่อแรงกว่าลมเฉลี่ยอย่างน้อย 10 kt และค่าที่พบเข้ากับหน่วย knot มากกว่า ตรวจ METAR ต้นฉบับก่อนใช้"],
+    "48563": ["Meteostat ไม่ได้เชื่อมสถานี 48563 กับรหัสสนามบิน VTSG จึงไม่มี METAR ของกระบี่ ค่าวัดจริงทั้งหมดมาจาก GHCNh ซึ่งมาช้าและขาดเป็นช่วงๆ"],
+  };
+  function periodRows(R) {
+    const s = R.summary;
+    return [["Period start (local)", R.range[0], "เวลาไทย UTC+7"], ["Period end (local)", R.range[1] + " 23:00", "ชั่วโมงสุดท้ายของช่วง"],
+      ["Hours in period", s.hours, ""], ["Observed hours", s.observed, "วัดได้ + ลมสงบ + VRB"],
+      ["Hours without measurement (blank)", s.hours - s.observed, "เว้นว่างและไม่นำมาคิด ตัดค่าจากแบบจำลองออกแล้ว"],
+      ["Observed coverage", s.observed / s.hours, ""], ["Mean wind speed (m/s)", s.mean, "เฉลี่ยจากชั่วโมงที่วัดจริง"],
+      ["Mean wind speed (km/h)", s.mean == null ? null : s.mean * 3.6, ""], ["Max hourly wind speed (m/s)", s.max, ""],
+      ["Max hourly wind speed (km/h)", s.max == null ? null : s.max * 3.6, ""],
+      ["Max gust (Meteostat value *)", s.gust, s.gust == null ? "ไม่มีค่าลมกระโชกในช่วงนี้" : "Meteostat ระบุหน่วย km/h แต่อาจเป็น knot ตรวจ METAR ต้นฉบับก่อนใช้"],
+      ["Prevailing direction (from)", s.prevailing, "ทิศที่พบบ่อยที่สุดใน 16 ทิศ"], ["Prevailing share", s.prev_share, "ของชั่วโมงที่วัดจริง"],
+      ["Calm share", s.calm, "ความเร็ว < 0.5 m/s"], ["Variable (VRB) share", s.vrb, "ลมเบาที่ไม่มีทิศ"]];
+  }
+  /* stored station (from wind-data.json) + fresh Meteostat rows -> full station object */
+  function station(base, rows, from, to, wmo, fetched) {
+    const R = compute(rows, from, to, { wmo, fetched, scale: base.reliability.scale, refs: base.reliability.refs, stationIssues: STATION_NOTES[wmo] || [] });
+    return Object.assign({}, base, R, { period: periodRows(R) });
+  }
+  const obsLabel = st => { const s = new Set(st.hourly.map(h => h[5]).filter(Boolean)); return [...s].map(x => x === "metar" ? "METAR" : x === "ghcnh" ? "GHCNh, NOAA" : x).join(" + ") || "none"; };
+
+  const api = { load, compute, parseCSV, SECT, isModel, local, UTC_OFF, STATION_NOTES, periodRows, station, obsLabel };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.WindEngine = api;
 })(typeof window !== "undefined" ? window : globalThis);

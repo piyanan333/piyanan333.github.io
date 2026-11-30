@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="ดาวน์โหลดรายงานลมสนามบินเป็นไฟล์ Excel 12 แท็บพร้อมกราฟ หรือ CSV สำหรับช่วงวันที่ที่เลือก">
+<title>ดาวน์โหลดรายงานลม</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<script src="engine.js"></script>
+<script src="xlsx-report.js"></script>
+<style>
+/* Layout: three numbered steps (airport → dates → file type) on the left, what-you-get sheet list on the right, then a job list. */
+:root {
+  --bg: #f3f5f4;
+  --panel: #ffffff;
+  --ink: #17262b;
+  --muted: #5b6b70;
+  --line: #d5dddc;
+  --accent: #0e6b74;
+  --accent-soft: #e0efef;
+  --accent-ink: #ffffff;
+  --ok: #1f7a4a;
+  --warn: #9a5a00;
+  --warn-soft: #fbefd9;
+  --bad: #a4302a;
+  --xl: #1d6f42;
+  --font-body: "IBM Plex Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+  --font-num: "IBM Plex Mono", Consolas, "Courier New", monospace;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111a1c; --panel: #192427; --ink: #e3ecec; --muted: #93a6a9; --line: #2c3c40;
+    --accent: #4fb8c1; --accent-soft: #1d3a3e; --accent-ink: #0c1a1c; --ok: #6fcf97; --warn: #f0b45a; --warn-soft: #3a2c14; --bad: #f08a80; --xl: #5fc48d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111a1c; --panel: #192427; --ink: #e3ecec; --muted: #93a6a9; --line: #2c3c40;
+  --accent: #4fb8c1; --accent-soft: #1d3a3e; --accent-ink: #0c1a1c; --ok: #6fcf97; --warn: #f0b45a; --warn-soft: #3a2c14; --bad: #f08a80; --xl: #5fc48d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 56px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 22px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; line-height: 1.3; }
+h1 { font-size: 1.75rem; font-weight: 700; }
+h2 { font-size: 1.12rem; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--accent); }
+.sub { color: var(--muted); max-width: 68ch; margin-top: 4px; }
+.hint { color: var(--muted); font-size: .86rem; }
+nav.site { display: flex; gap: 6px; flex-wrap: wrap; font-size: .92rem; }
+nav.site a { color: var(--accent); text-decoration: none; padding: 3px 12px; border-radius: 999px; border: 1.5px solid var(--line); }
+nav.site a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+a:focus-visible, button:focus-visible, input:focus-visible + label { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: grid; gap: 20px; min-width: 0; }
+.step { display: grid; gap: 10px; }
+.step-label { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.step-no { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; font: 500 .85rem var(--font-num); background: var(--accent); color: var(--accent-ink); }
+
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.opt { position: relative; }
+.opt input { position: absolute; opacity: 0; pointer-events: none; }
+.opt label { display: grid; gap: 2px; height: 100%; cursor: pointer; border: 1.5px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.opt label:hover { border-color: var(--accent); }
+.opt input:checked + label { border-color: var(--accent); background: var(--accent-soft); }
+.opt .big { font-weight: 600; }
+.opt .small { color: var(--muted); font-size: .84rem; line-height: 1.45; }
+.opt .xl { color: var(--xl); }
+
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets button { font: 500 .86rem var(--font-body); cursor: pointer; border-radius: 999px; padding: 4px 13px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); }
+.presets button:hover { border-color: var(--accent); }
+.presets button.on { border-color: var(--accent); background: var(--accent-soft); }
+.dates { display: flex; flex-wrap: wrap; gap: 14px; }
+.dates label { display: grid; gap: 4px; font-size: .9rem; font-weight: 500; }
+.dates input { font: 500 1rem var(--font-num); color: var(--ink); background: var(--bg); border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.dates input:focus { outline: none; border-color: var(--accent); }
+.err { color: var(--bad); font-size: .9rem; }
+.go { font: 600 1rem var(--font-body); cursor: pointer; border-radius: 10px; padding: 12px 26px; border: 0; background: var(--accent); color: var(--accent-ink); justify-self: start; }
+.go:disabled { opacity: .55; cursor: progress; }
+
+.sheets { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: .9rem; }
+.sheets li { display: grid; grid-template-columns: 9.5rem 1fr; gap: 10px; }
+.sheets b { font-weight: 600; }
+.sheets span { color: var(--muted); }
+.tab-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
+
+.jobs { display: grid; gap: 10px; }
+.job { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--panel); }
+.job .name { font-weight: 600; overflow-wrap: anywhere; }
+.job .state { color: var(--muted); font-size: .88rem; }
+.job .state.ok { color: var(--ok); }
+.job .state.bad { color: var(--bad); }
+.job .bar { grid-column: 1 / -1; height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.job .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.job a.save { font: 500 .9rem var(--font-body); text-decoration: none; border: 1.5px solid var(--accent); border-radius: 8px; padding: 6px 14px; white-space: nowrap; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+</style>
+<link rel="stylesheet" href="fx.css">
+<script src="fx.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <nav class="site" aria-label="เมนูเว็บไซต์">
+    <a href="./">หน้าแรก</a>
+    <a href="coordinate.html">แปลงพิกัด</a>
+    <a href="wind.html">ลมสนามบิน</a>
+    <a href="download.html" aria-current="page">ดาวน์โหลด</a>
+  </nav>
+
+  <header>
+    <h1>ดาวน์โหลดรายงานลม</h1>
+    <p class="sub">สร้างไฟล์ Excel แบบเดียวกับรายงานลมที่เคยทำ ครบ 12 แท็บพร้อมกราฟ หรือไฟล์ CSV สำหรับช่วงวันที่ที่เลือก ข้อมูลดึงจาก Meteostat และคำนวณในเครื่องของคุณ</p>
+  </header>
+
+  <div class="layout">
+    <form class="panel" id="form" novalidate>
+      <div class="step">
+        <div class="step-label"><span class="step-no">1</span>สนามบิน (เลือกได้มากกว่าหนึ่ง)</div>
+        <div class="opts" id="airports"></div>
+      </div>
+
+      <div class="step">
+        <div class="step-label"><span class="step-no">2</span>ช่วงวันที่ (เวลาไทย)</div>
+        <div class="presets" id="presets"></div>
+        <div class="dates">
+          <label for="d-from">ตั้งแต่วันที่<input type="date" id="d-from" required></label>
+          <label for="d-to">ถึงวันที่<input type="date" id="d-to" required></label>
+        </div>
+        <p class="hint" id="span-hint"></p>
+      </div>
+
+      <div class="step">
+        <div class="step-label"><span class="step-no">3</span>ไฟล์ที่ต้องการ</div>
+        <div class="opts">
+          <div class="opt"><input type="radio" name="fmt" id="fmt-xlsx" value="xlsx" checked><label for="fmt-xlsx"><span class="big xl">รายงาน Excel (.xlsx)</span><span class="small">12 แท็บ กราฟ Excel จริง 12 กราฟ จัดรูปแบบเหมือนรายงานเดิม · สูงสุด 3 ปี</span></label></div>
+          <div class="opt"><input type="radio" name="fmt" id="fmt-hourly" value="hourly"><label for="fmt-hourly"><span class="big">CSV รายชั่วโมง</span><span class="small">31 คอลัมน์ เหมือนแท็บ Hourly · สูงสุด 10 ปี</span></label></div>
+          <div class="opt"><input type="radio" name="fmt" id="fmt-daily" value="daily"><label for="fmt-daily"><span class="big">CSV รายวัน</span><span class="small">13 คอลัมน์ เหมือนแท็บ Daily · สูงสุด 10 ปี</span></label></div>
+        </div>
+      </div>
+
+      <p class="err" id="err" hidden></p>
+      <button class="go" type="submit" id="go">สร้างไฟล์และดาวน์โหลด</button>
+    </form>
+
+    <aside class="panel">
+      <h2>ในไฟล์ Excel มีอะไร</h2>
+      <ul class="sheets">
+        <li><b><i class="tab-dot" style="background:#0d366b"></i>Station</b><span>ข้อมูลสถานีจาก WMO OSCAR และสรุปลมช่วงนี้</span></li>
+        <li><b><i class="tab-dot" style="background:#2a78d6"></i>Hourly</b><span>ทุกชั่วโมง 31 คอลัมน์ ค่าวัดจริงแยกจากค่าแบบจำลอง</span></li>
+        <li><b><i class="tab-dot" style="background:#2a78d6"></i>Daily</b><span>สรุปรายวัน + กราฟความเร็วเฉลี่ย/สูงสุด และกราฟรายชั่วโมง</span></li>
+        <li><b><i class="tab-dot" style="background:#2a78d6"></i>Wind Direction</b><span>16 ทิศ 8 ทิศ + กราฟแท่ง</span></li>
+        <li><b><i class="tab-dot" style="background:#2a78d6"></i>Wind Rose</b><span>ตารางชั่วโมง, %, สะสม + กราฟเรดาร์ wind rose</span></li>
+        <li><b><i class="tab-dot" style="background:#eb6834"></i>Temperature</b><span>ตัวเลขสรุป รายวัน ตามชั่วโมงของวัน + 2 กราฟ</span></li>
+        <li><b><i class="tab-dot" style="background:#1baf7a"></i>Humidity</b><span>เหมือน Temperature</span></li>
+        <li><b><i class="tab-dot" style="background:#6250d6"></i>Pressure</b><span>เหมือน Temperature</span></li>
+        <li><b><i class="tab-dot" style="background:#5598e7"></i>Rainfall</b><span>ค่าตาม Meteostat (ส่วนใหญ่จากแบบจำลอง) + 2 กราฟ</span></li>
+        <li><b><i class="tab-dot" style="background:#898781"></i>Data Coverage</b><span>ชั่วโมงที่วัดได้รายวันและตามตัวแปร</span></li>
+        <li><b><i class="tab-dot" style="background:#0d366b"></i>Data Reliability</b><span>ระดับความน่าเชื่อถือ ข้อควรรู้ อ้างอิง</span></li>
+        <li><b><i class="tab-dot" style="background:#898781"></i>Settings</b><span>เกณฑ์ลมสงบ ช่วงความเร็ว รหัสต่างๆ</span></li>
+      </ul>
+      <p class="hint">ต่างจากรายงานเดิม: เซลล์เป็นค่าที่คำนวณแล้ว ไม่ใช่สูตร จึงแก้เกณฑ์ในแท็บ Settings แล้วคำนวณใหม่ไม่ได้ และไม่มีภาพ infographic ดาวเทียมในแท็บ Station ส่วนกราฟเป็นกราฟ Excel จริง แก้ไขต่อได้</p>
+      <p class="hint">ข้อมูล: <a href="https://meteostat.net" target="_blank" rel="noopener">Meteostat</a> (CC BY-NC 4.0) และ WMO OSCAR</p>
+    </aside>
+  </div>
+
+  <section class="jobs" id="jobs" aria-live="polite"></section>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const AIRPORTS = [["48565", "สนามบินภูเก็ต", "VTSP · มี METAR ข้อมูลครบเกือบทุกชั่วโมง", "Phuket Airport", "Phuket"],
+                    ["48563", "สนามบินกระบี่", "VTSG · ข้อมูลจาก GHCNh มีช่วงขาด", "Krabi", "Krabi"]];
+  const EXCEL = ["2026-10-15", "2026-11-20"], MIN = "2000-01-01";
+  const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  const thDate = s => { const [y, m, d] = s.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y + 543}`; };
+  const todayL = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const addDays = (s, n) => new Date(Date.parse(s + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const span = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+  const Q = new URLSearchParams(location.search);
+
+  // airports
+  const pre = (Q.get("wmo") || "48565").split(",");
+  $("airports").innerHTML = AIRPORTS.map(a => `<div class="opt"><input type="checkbox" id="ap-${a[0]}" value="${a[0]}" ${pre.includes(a[0]) ? "checked" : ""}>
+    <label for="ap-${a[0]}"><span class="big">${a[1]}</span><span class="small">WMO ${a[0]} · ${a[2]}</span></label></div>`).join("");
+
+  // dates
+  const t = todayL(), y = +t.slice(0, 4), m = t.slice(0, 7);
+  const prevM = new Date(Date.UTC(y, +t.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
+  const P = [["30 วันล่าสุด", addDays(t, -29), t], ["เดือนนี้", m + "-01", t], ["เดือนที่แล้ว", prevM + "-01", addDays(m + "-01", -1)],
+    ["ปีนี้", y + "-01-01", t], ["12 เดือนล่าสุด", addDays(t, -364), t], [`ทั้งปี ${y - 1 + 543}`, `${y - 1}-01-01`, `${y - 1}-12-31`], ["ช่วงในรายงานเดิม", EXCEL[0], EXCEL[1]]];
+  $("presets").innerHTML = P.map((p, i) => `<button type="button" data-i="${i}">${p[0]}</button>`).join("");
+  ["d-from", "d-to"].forEach(id => { $(id).min = MIN; $(id).max = t; });
+  $("d-from").value = Q.get("from") || addDays(t, -29); $("d-to").value = Q.get("to") || t;
+  const hint = () => {
+    const f = $("d-from").value, to = $("d-to").value;
+    document.querySelectorAll("#presets button").forEach(b => { const p = P[+b.dataset.i]; b.classList.toggle("on", p[1] === f && p[2] === to); });
+    $("span-hint").textContent = f && to && f <= to ? `${thDate(f)} – ${thDate(to)} · ${span(f, to).toLocaleString()} วัน (${(span(f, to) * 24).toLocaleString()} ชั่วโมง)` : "";
+  };
+  $("presets").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const p = P[+b.dataset.i]; $("d-from").value = p[1]; $("d-to").value = p[2]; hint(); });
+  ["d-from", "d-to"].forEach(id => $(id).addEventListener("input", hint)); hint();
+
+  // lazy libraries
+  const loadScript = src => new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("โหลดไลบรารีไม่สำเร็จ: " + src)); document.head.appendChild(s); });
+  const libs = () => Promise.all([loadScript("https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"), loadScript("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js")]);
+
+  let STORED = null;
+  const stored = () => STORED ? Promise.resolve(STORED) : fetch("wind-data.json").then(r => { if (!r.ok) throw new Error("wind-data.json " + r.status); return r.json(); }).then(d => (STORED = d));
+
+  const csv = (head, rows) => "﻿" + [head, ...rows].map(r => r.map(v => v == null ? "" : (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))).join(",")).join("\r\n");
+  const HOURLY_HEAD = ["Local time (UTC+7)", "UTC time", "Wind dir (° from)", "Dir source", "Wind speed (km/h)", "Speed source", "Gust (Meteostat value *)", "Gust source",
+    "Wind speed (m/s)", "Status", "Sector (16)", "Sector (8)", "Speed class (m/s)", "Date (local)", "Temperature (°C)", "Temp source", "Rel. humidity (%)", "RH source",
+    "Pressure (hPa)", "Pressure source", "Precipitation (mm) * Meteostat incl. model", "Precip source", "Hour (local)", "Temp observed (°C)", "RH observed (%)",
+    "Pressure observed (hPa)", "Wind speed MODEL (km/h)", "Wind dir MODEL (°)", "Temp MODEL (°C)", "RH MODEL (%)", "Pressure MODEL (hPa)"];
+  const DAILY_HEAD = ["Date (local)", "Hours", "Observed h", "Missing h", "Calm h", "VRB h", "Mean speed (m/s)", "Max speed (m/s)", "Mean speed (km/h)", "Max speed (km/h)", "Max gust (Meteostat value *)", "Prevailing from", "Prevailing share"];
+
+  function jobCard(title) {
+    const el = document.createElement("div"); el.className = "job";
+    el.innerHTML = `<div><div class="name">${title}</div><div class="state">รอคิว</div></div><div class="act"></div><div class="bar"><i></i></div>`;
+    $("jobs").appendChild(el);
+    return {
+      state: (txt, cls, pct) => { const s = el.querySelector(".state"); s.textContent = txt; s.className = "state " + (cls || ""); if (pct != null) el.querySelector(".bar i").style.width = pct + "%"; },
+      save: (blob, name) => {
+        const url = URL.createObjectURL(blob), a = document.createElement("a");
+        a.href = url; a.download = name; a.className = "save"; a.textContent = "ดาวน์โหลดอีกครั้ง";
+        el.querySelector(".act").replaceChildren(a); a.click();
+      },
+    };
+  }
+
+  async function run(wmo, from, to, fmt) {
+    const A = AIRPORTS.find(a => a[0] === wmo), ext = fmt === "xlsx" ? "xlsx" : "csv";
+    const fname = fmt === "xlsx" ? `${A[4]}_${wmo}_${wmo === "48565" ? "VTSP" : "VTSG"}_Wind_${from}_to_${to}.xlsx` : `${A[4]}_${wmo}_${from}_to_${to}_${fmt}.${ext}`;
+    const job = jobCard(`${A[1]} · ${thDate(from)} – ${thDate(to)} · ${fmt === "xlsx" ? "Excel" : "CSV " + (fmt === "hourly" ? "รายชั่วโมง" : "รายวัน")}`);
+    try {
+      const data = await stored(), base = data.stations[wmo];
+      let st, source;
+      const useStored = from === EXCEL[0] && to === EXCEL[1];
+      if (useStored) {
+        st = Object.assign({}, base, { range: EXCEL }); source = "Meteostat hourly data (same data set as the original report, downloaded 20 Nov 2026)";
+        job.state("ใช้ชุดข้อมูลเดียวกับรายงานเดิม", "", 40);
+      } else {
+        const fetched = new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+        const rows = await WindEngine.load(wmo, from, to, (yy, y0, y1) => job.state(`ดึงข้อมูลปี ${yy + 543} จาก Meteostat (${yy - y0 + 1}/${y1 - y0 + 1})`, "", 5 + (yy - y0) / (y1 - y0 + 1) * 45));
+        job.state(`คำนวณ ${rows.length.toLocaleString()} ชั่วโมง`, "", 55);
+        await new Promise(r => setTimeout(r, 20));
+        st = WindEngine.station(base, rows, from, to, wmo, fetched);
+        source = `Meteostat hourly data https://data.meteostat.net/hourly/<year>/${wmo}.csv.gz (fetched ${fetched})`;
+      }
+      let blob;
+      if (fmt === "xlsx") {
+        job.state("โหลดตัวสร้าง Excel", "", 62);
+        await libs();
+        job.state("สร้างไฟล์ Excel (ตาราง 12 แท็บ + กราฟ 12 กราฟ)", "", 72);
+        await new Promise(r => setTimeout(r, 20));
+        const u8 = await WindXlsx.build(ExcelJS, JSZip, st, { wmo, nameEn: A[3], source, obsLabel: WindEngine.obsLabel(st) });
+        blob = new Blob([u8], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      } else {
+        blob = new Blob([fmt === "hourly" ? csv(HOURLY_HEAD, st.hourly) : csv(DAILY_HEAD, st.daily)], { type: "text/csv;charset=utf-8" });
+      }
+      job.state(`เสร็จแล้ว · ${fname} · ${(blob.size / 1024 / 1024).toFixed(1)} MB · ข้อมูลวัดจริง ${(st.summary.observed / st.summary.hours * 100).toFixed(1)}%`, "ok", 100);
+      job.save(blob, fname);
+    } catch (e) {
+      job.state("ไม่สำเร็จ: " + (e.message || e), "bad", 100);
+    }
+  }
+
+  $("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = msg => { $("err").textContent = msg; $("err").hidden = !msg; };
+    const wmos = [...document.querySelectorAll("#airports input:checked")].map(i => i.value);
+    const f = $("d-from").value, to = $("d-to").value, fmt = document.querySelector('input[name="fmt"]:checked').value;
+    if (!wmos.length) return err("เลือกสนามบินอย่างน้อยหนึ่งแห่ง");
+    if (!f || !to) return err("เลือกวันที่เริ่มต้นและวันที่สิ้นสุด");
+    if (f > to) return err("วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด");
+    if (f < MIN) return err("มีข้อมูลตั้งแต่ 1 ม.ค. 2543 (ค.ศ. 2000)");
+    if (to > todayL()) return err("วันที่สิ้นสุดต้องไม่เกินวันนี้");
+    const days = span(f, to);
+    if (fmt === "xlsx" && days > 1097) return err("ไฟล์ Excel เลือกได้ไม่เกิน 3 ปีต่อไฟล์ (ข้อมูลยาวกว่านี้ใช้ CSV)");
+    if (days > 3653) return err("เลือกได้ไม่เกิน 10 ปี");
+    err("");
+    $("go").disabled = true; $("go").textContent = "กำลังสร้างไฟล์…";
+    for (const w of wmos) await run(w, f, to, fmt);
+    $("go").disabled = false; $("go").textContent = "สร้างไฟล์และดาวน์โหลด";
+    $("jobs").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+})();
+</script>
+</body>
+</html>
