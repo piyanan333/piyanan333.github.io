@@ -195,11 +195,11 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   <nav class="site" aria-label="เมนูเว็บไซต์">
     <a href="./">หน้าแรก</a>
     <a href="coordinate.html">แปลงพิกัด</a>
-    <a href="wind.html" aria-current="page">ลมสนามบิน</a>
+    <a href="wind.html" aria-current="page">สถานีลม</a>
   </nav>
 
   <header>
-    <a class="back" href="wind.html">← เลือกสนามบินอื่น</a>
+    <a class="back" href="wind.html">← เลือกสถานีอื่น</a>
     <h1 id="title">ลมสนามบิน</h1>
     <p class="sub" id="subtitle">15 ต.ค. – 20 พ.ย. 2569 · เวลาไทย (UTC+7) · ตัวเลขทุกตัวคิดจากชั่วโมงที่ตรวจวัดจริงเท่านั้น ยกเว้นแท็บฝน</p>
   </header>
@@ -237,6 +237,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     "Meteostat station coordinates": "พิกัดสถานีใน Meteostat", "Distance to Krabi station 48563 (km)": "ระยะถึงสถานีกระบี่ 48563 (km)",
     "Distance to Phuket station 48565 (km)": "ระยะถึงสถานีภูเก็ต 48565 (km)", "OSCAR record last modified": "OSCAR แก้ไขข้อมูลล่าสุด",
     "OSCAR page": "หน้าสถานีใน OSCAR",
+    "Meteostat station ID": "รหัสสถานี Meteostat", "Hourly data since": "มีข้อมูลรายชั่วโมงตั้งแต่", "Measured wind, last 90 days": "ลมวัดจริง 90 วันล่าสุด",
     "Period start (local)": "เริ่ม (เวลาไทย)", "Period end (local)": "สิ้นสุด (เวลาไทย)", "Hours in period": "ชั่วโมงทั้งหมด",
     "Observed hours": "ชั่วโมงที่วัดจริง", "Hours without measurement (blank)": "ชั่วโมงที่ไม่มีข้อมูล (เว้นว่าง)",
     "Observed coverage": "สัดส่วนที่วัดจริง", "Mean wind speed (m/s)": "ความเร็วลมเฉลี่ย (m/s)", "Mean wind speed (km/h)": "ความเร็วลมเฉลี่ย (km/h)",
@@ -419,17 +420,18 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
         <section class="panel"><h2>ความครอบคลุมของข้อมูลลม</h2>
           <div class="cover"><span>มีข้อมูลวัดจริง <b class="num">${s.observed}</b> จาก <span class="num">${s.hours}</span> ชั่วโมง</span><div class="cover-bar"><i style="width:${(cov * 100).toFixed(1)}%"></i></div></div>
           <dl class="facts">
-            <dt>รหัสสถานี</dt><dd class="num">WMO ${WMO} · ICAO ${esc(ST.icao)}</dd>
-            <dt>ผู้ดูแล</dt><dd>${ST.operator === "Thai Meteorological Department" ? "กรมอุตุนิยมวิทยา" : esc(ST.operator)}</dd>
-            <dt>เครื่องวัดลม</dt><dd>สูง ${ST.sensor} m จากพื้น</dd>
+            <dt>รหัสสถานี</dt><dd class="num">${ST.wmo === null ? "Meteostat " + WMO : "WMO " + WMO}${ST.icao ? " · ICAO " + esc(ST.icao) : ""}</dd>
+            ${ST.operator ? `<dt>ผู้ดูแล</dt><dd>${ST.operator === "Thai Meteorological Department" ? "กรมอุตุนิยมวิทยา" : esc(ST.operator)}</dd>` : ""}
+            ${ST.sensor ? `<dt>เครื่องวัดลม</dt><dd>สูง ${ST.sensor} m จากพื้น</dd>` : ""}
+            ${ST.elev != null ? `<dt>ความสูงสถานี</dt><dd>${ST.elev} m เหนือระดับน้ำทะเล</dd>` : ""}
             <dt>ลมกระโชกสูงสุด</dt><dd>${s.gust == null ? "ไม่มีข้อมูล" : esc(s.gust) + " (ค่าจาก Meteostat * ดูแท็บข้อมูลสถานี)"}</dd>
           </dl>
           <p class="hint">รายละเอียดแต่ละหมวดอยู่ในแท็บด้านบน ตารางรายชั่วโมงและรายวันดาวน์โหลดเป็นไฟล์ CSV ได้</p>
         </section>
         <section class="panel"><h2>ที่ตั้งสถานี</h2>
         <div class="map" id="map" role="img" aria-label="แผนที่ที่ตั้งสถานีตรวจอากาศ"></div>
-        <div class="map-key"><span><i style="background:#0e6b74"></i>ตำแหน่งสถานีตาม WMO OSCAR</span><span><i style="background:#c27a00"></i>พิกัดสถานีใน Meteostat (ปัดเป็นลิปดา)</span></div>
-        <p class="hint">แผนที่ © ผู้ร่วมสร้าง OpenStreetMap ตำแหน่งเครื่องวัดจริงยังไม่ได้ยืนยัน ค่าลมเป็นของสถานีสนามบิน ไม่ใช่ของพื้นที่โครงการใกล้เคียง</p>
+        <div class="map-key">${ST.generic ? "" : '<span><i style="background:#0e6b74"></i>ตำแหน่งสถานีตาม WMO OSCAR</span>'}<span><i style="background:#c27a00"></i>พิกัดสถานีใน Meteostat${ST.generic ? "" : " (ปัดเป็นลิปดา)"}</span></div>
+        <p class="hint">แผนที่ © ผู้ร่วมสร้าง OpenStreetMap ตำแหน่งเครื่องวัดจริงยังไม่ได้ยืนยัน ค่าลมเป็นของตำแหน่งสถานี ไม่ใช่ของพื้นที่โครงการใกล้เคียง</p>
       </section>
         </div>
       </div>
@@ -667,7 +669,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
         <p class="err" id="rf-err" hidden></p>
         <p class="hint">ใช้เวลาโหลดประมาณ 1 วินาทีต่อปีของข้อมูล ข้อมูลวัดจริงของวันนี้และเมื่อวานอาจยังเข้ามาไม่ครบ</p>
       </section>
-      <section class="panel">
+      <section class="panel" ${BASE.generic ? "hidden" : ""}>
         <h3>ชุดข้อมูลในรายงาน Excel</h3>
         <p class="sub">15 ต.ค. – 20 พ.ย. 2569 ตัวเลขตรงกับไฟล์ Excel ที่ดาวน์โหลดเมื่อ 20 พ.ย. 2569 ไม่ต้องดึงข้อมูลใหม่</p>
         <div class="row-actions"><button class="btn" type="button" id="excel-set">เปิดชุดข้อมูลในรายงาน</button>
@@ -714,7 +716,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   function showDownloads() {
     $("dlbar").hidden = false;
     const msg = (t, cls = "") => { $("dl-msg").textContent = t; $("dl-msg").className = "msg " + cls; };
-    const days = ST.daily.length, city = (NAME_EN[WMO] || [ST.name, ST.name])[1], icao = ST.icao;
+    const days = ST.daily.length, city = (NAME_EN[WMO] || [0, ST.name.split("/")[0].trim().replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "")])[1], icao = ST.icao || "NOICAO";
     const base = `${city}_${WMO}_${icao}_Wind_${FROM}_to_${TO}`;
     if (days > 1097) { $("dl-xlsx").disabled = true; $("dl-xlsx").title = "Excel ได้ไม่เกิน 3 ปีต่อไฟล์"; msg("ช่วงนี้ยาวเกิน 3 ปี ดาวน์โหลด Excel ไม่ได้ ใช้ CSV แทน หรือเลือกช่วงให้สั้นลง"); }
     $("dl-hourly").onclick = () => { download(`${base}_hourly.csv`, HOURLY_HEAD, ST.hourly); msg(`ดาวน์โหลด ${base}_hourly.csv แล้ว`, "ok"); };
@@ -741,7 +743,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
   function liveView() {
     $("subtitle").innerHTML = `${thDate(FROM)} – ${thDate(TO)} · เวลาไทย (UTC+7) · <a href="?wmo=${WMO}">เปลี่ยนช่วงวันที่</a>`;
-    const isExcel = FROM === EXCEL[0] && TO === EXCEL[1] && Q.get("src") !== "live";
+    const isExcel = !BASE.generic && FROM === EXCEL[0] && TO === EXCEL[1] && Q.get("src") !== "live";
     const setSrc = html => { let el = $("srcline"); if (!el) { el = document.createElement("p"); el.id = "srcline"; el.className = "srcline"; $("subtitle").after(el); } el.innerHTML = html; };
     if (isExcel) {
       ST = BASE; ST.range = EXCEL;
@@ -768,7 +770,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
       showDownloads();
       show(location.hash.slice(1));
     }).catch(err => {
-      const inExcel = FROM >= EXCEL[0] && TO <= EXCEL[1];
+      const inExcel = !BASE.generic && FROM >= EXCEL[0] && TO <= EXCEL[1];
       $("view").innerHTML = `<section class="panel"><p class="notice">ดึงข้อมูลจาก Meteostat ไม่สำเร็จ (${esc(err.message || err)})</p>
         <div class="row-actions"><button class="btn primary" type="button" id="retry">ลองใหม่</button>
         ${inExcel ? `<button class="btn" type="button" id="fallback">ใช้ชุดข้อมูลในรายงาน Excel แทน</button>` : ""}
@@ -778,10 +780,31 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     });
   }
 
-  fetch("wind-data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
-    D = d; BASE = d.stations[WMO];
-    if (!BASE) { $("view").innerHTML = '<p class="notice">ไม่พบสนามบินนี้ <a href="wind.html">กลับไปเลือกสนามบิน</a></p>'; return; }
-    const name = NAMES[WMO] || BASE.name;
+  const EXTRA_SOURCES = [["isd_lite", "NOAA Integrated Surface Database, ISD Lite (observed)."], ["dwd_mosmix", "DWD MOSMIX forecast model (not observed); removed like metno_forecast."]];
+  function genericBase(rec, ref) {
+    const r6 = (ref.reliability.refs || []).filter(x => !/OSCAR\/Surface station report/.test(x[1] || ""));
+    const settings = JSON.parse(JSON.stringify(ref.settings));
+    return {
+      generic: true, name: rec.name, wmo: rec.wmo, icao: rec.icao, elev: rec.elev, established: rec.since, operator: null, sensor: null,
+      facts: [["Station name", rec.name, "Meteostat station list"], ["Meteostat station ID", rec.id, "Meteostat"], ["WMO index", rec.wmo || "–", "Meteostat"],
+        ["ICAO airport code", rec.icao || "–", "Meteostat"], ["Meteostat station coordinates", `${rec.lat.toFixed(4)} N, ${rec.lon.toFixed(4)} E`, "Meteostat station record"],
+        ["Station elevation (m above MSL)", rec.elev, "Meteostat"], ["Hourly data since", rec.since || "–", "Meteostat inventory"],
+        ["Measured wind, last 90 days", `${(rec.cov90 * 100).toFixed(0)}% of hours (${(rec.src || []).join(", ") || "none"})`, `checked ${D.__stationsChecked || ""}`]],
+      reliability: { scale: ref.reliability.scale, refs: r6 }, settings,
+    };
+  }
+
+  Promise.all([
+    fetch("wind-data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch("stations-th.json").then(r => r.ok ? r.json() : { stations: [] }).catch(() => ({ stations: [] })),
+  ]).then(([d, list]) => {
+    D = d; D.__stationsChecked = list.checked;
+    const rec = (list.stations || []).find(x => x.id === WMO);
+    BASE = d.stations[WMO] || (rec ? genericBase(rec, d.stations["48565"]) : null);
+    if (!BASE) { $("view").innerHTML = '<p class="notice">ไม่พบสถานีนี้ <a href="wind.html">กลับไปเลือกสถานี</a></p>'; return; }
+    const have = new Set(BASE.settings.sources.map(x => x[0]));
+    EXTRA_SOURCES.forEach(x => { if (!have.has(x[0])) BASE.settings.sources.push(x); });
+    const name = NAMES[WMO] || (BASE.generic ? "สถานี " + BASE.name : BASE.name);
     document.title = "ลม" + name; $("title").textContent = "ลม" + name;
     if (!FROM || !TO || validRange(FROM, TO)) {
       pickerView();

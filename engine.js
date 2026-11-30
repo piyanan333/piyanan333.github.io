@@ -11,8 +11,8 @@
   const CLASS = ["0.5–2.1", "2.1–3.6", "3.6–5.7", "5.7–8.8", "≥8.8"];
   const CALM = 0.5;
   const UTC_OFF = 7 * 3600e3;
-  const MODEL = new Set(["metno_forecast"]);
-  const isModel = s => !!s && (MODEL.has(s) || /forecast|model/i.test(s));
+  const MODEL = new Set(["metno_forecast", "dwd_mosmix"]);
+  const isModel = s => !!s && (MODEL.has(s) || /forecast|model|mosmix/i.test(s));
   const TH_M = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
   const TH_D = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
 
@@ -214,7 +214,7 @@
       ...(to >= today ? ["วันนี้ยังไม่จบ และ Meteostat อัปเดตข้อมูลวัดจริงช้ากว่าเวลาจริงเล็กน้อย ชั่วโมงล่าสุดอาจยังว่าง ลองดึงใหม่ภายหลัง"] : []),
       "ฝนเป็นข้อยกเว้นของกติกาเว้นว่าง แท็บฝนแสดงค่าของ Meteostat ตามที่ meteostat.net แสดง ซึ่งส่วนใหญ่เป็นค่าจากแบบจำลอง",
       "กราฟรายชั่วโมงแสดงค่าวัดจริงเป็นเส้นทึบ และค่าที่ Meteostat เติมจากแบบจำลองเป็นเส้นประ เพื่อเทียบกับ meteostat.net เท่านั้น",
-      "ค่าทั้งหมดเป็นของสถานีที่สนามบิน ไม่ใช่ของพื้นที่โครงการ ลมและฝนเปลี่ยนได้มากภายในไม่กี่กิโลเมตรตามชายฝั่งและภูมิประเทศ",
+      "ค่าทั้งหมดเป็นของตำแหน่งสถานี ไม่ใช่ของพื้นที่โครงการ ลมและฝนเปลี่ยนได้มากภายในไม่กี่กิโลเมตรตามชายฝั่งและภูมิประเทศ",
       ...(meta.stationIssues || []),
       "สถิติรายวันของวันที่มีชั่วโมงวัดจริงน้อย (ดูคอลัมน์จำนวนชั่วโมงวัดจริง) น่าเชื่อถือน้อยกว่า",
     ];
@@ -246,7 +246,8 @@
     const R = compute(rows, from, to, { wmo, fetched, scale: base.reliability.scale, refs: base.reliability.refs, stationIssues: STATION_NOTES[wmo] || [] });
     return Object.assign({}, base, R, { period: periodRows(R) });
   }
-  const obsLabel = st => { const s = new Set(st.hourly.map(h => h[5]).filter(Boolean)); return [...s].map(x => x === "metar" ? "METAR" : x === "ghcnh" ? "GHCNh, NOAA" : x).join(" + ") || "none"; };
+  const SRC_LABEL = { metar: "METAR", ghcnh: "GHCNh, NOAA", isd_lite: "ISD Lite, NOAA", synop: "SYNOP" };
+  const obsLabel = st => { const s = new Set(st.hourly.map(h => h[5]).filter(Boolean)); return [...s].map(x => SRC_LABEL[x] || x).join(" + ") || "none"; };
 
   const api = { load, compute, parseCSV, SECT, isModel, local, UTC_OFF, STATION_NOTES, periodRows, station, obsLabel };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.WindEngine = api;

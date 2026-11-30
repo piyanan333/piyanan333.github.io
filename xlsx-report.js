@@ -20,6 +20,7 @@
     const [FROM, TO] = st.range;
     const period = `${enDay(FROM)} – ${enDay(TO)}`;
     const name = info.nameEn, wmo = info.wmo, icao = st.icao;
+    const idTxt = icao ? `WMO ${wmo} · ICAO ${icao}` : `WMO ${wmo}`;
     const src = info.source; // text: where the data came from
 
     const font = (o = {}) => Object.assign({ name: "Arial", size: 10 }, o);
@@ -63,7 +64,7 @@
     {
       const ws = sheet("Station", NAVY, [40, 58, 60]);
       ws.mergeCells("A1:C1");
-      const c = ws.getCell("A1"); c.value = `${name.toUpperCase()} (WMO ${wmo} · ICAO ${icao}) — station information and wind data ${period}`;
+      const c = ws.getCell("A1"); c.value = `${name.toUpperCase()} (${idTxt}) — station information and wind data ${period}`;
       c.font = font({ size: 15, bold: true, color: { argb: WHITE } }); c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
       ws.getRow(1).height = 28; c.alignment = { vertical: "middle" };
       note(ws, 2, 1, `Built by piyanan333.github.io from ${src}. Tables are values (the original workbook used live formulas); rules on the Settings sheet.`);
@@ -86,7 +87,7 @@
     const H = st.hourly, NH = H.length;
     {
       const ws = sheet("Hourly", "FF2A78D6", [17, 17, 11, 15, 11, 15, 10, 13, 11, 10, 10, 9, 12, 12, 11, 13, 11, 13, 11, 14, 13, 15, 8, 11, 11, 12, 13, 12, 12, 12, 13]);
-      heading(ws, `Hourly wind — ${name} (WMO ${wmo} / ${icao})`, `Source: ${src}. Times converted from UTC to local time (UTC+7). Measured values only in columns A:Z; model fill in AA:AE for reference.`);
+      heading(ws, `Hourly wind — ${name} (${idTxt})`, `Source: ${src}. Times converted from UTC to local time (UTC+7). Measured values only in columns A:Z; model fill in AA:AE for reference.`);
       const g = (c, t) => { const cell = ws.getCell(3, c); cell.value = t; cell.font = font({ size: 9, bold: true, color: { argb: NAVY } }); };
       g(1, "WIND"); g(15, "TEMPERATURE · HUMIDITY · PRESSURE · PRECIPITATION (as delivered by Meteostat)"); g(24, "Helper columns: observed-only values"); g(27, "MODEL FILL (MET Norway via Meteostat): reference only, NOT used in any statistic");
       header(ws, 4, 1, ["Local time (UTC+7)", "UTC time", "Wind dir (° from)", "Dir source", "Wind speed (km/h)", "Speed source", "Gust (Meteostat value *)", "Gust source",
@@ -125,7 +126,7 @@
       ws.getColumn(hc + 1).width = 17;
       addChart(ws, { type: "line", title: "Hourly wind speed (m/s): measured vs model fill", at: [0, end + 22], size: [12, 18], yTitle: "m/s", catFmt: "dd mmm", hourly: NH,
         series: [{ name: `Measured (${info.obsLabel})`, cat: ref(ws, hc, 10, hc, 9 + NH), val: ref(ws, hc + 1, 10, hc + 1, 9 + NH), color: "2A78D6" },
-          { name: "Model fill — MET Norway via Meteostat (not measured)", cat: ref(ws, hc, 10, hc, 9 + NH), val: ref(ws, hc + 2, 10, hc + 2, 9 + NH), color: "8C8C8C", dash: "dash" }] });
+          { name: "Model fill via Meteostat (MET Norway / DWD MOSMIX, not measured)", cat: ref(ws, hc, 10, hc, 9 + NH), val: ref(ws, hc + 2, 10, hc + 2, 9 + NH), color: "8C8C8C", dash: "dash" }] });
     }
 
     // ================================================================ Wind Direction
@@ -170,7 +171,7 @@
     function climateSheet(key, title, tab, unit, iObs, iModel, kfmt) {
       const C = st[key], ws = sheet(title, tab, [2, 15, 10, 10, 10, 10, 10, 3]);
       heading(ws, null);
-      const t = ws.getCell("B1"); t.value = `${title} — ${name} (WMO ${wmo} · ${icao})`; t.font = font({ size: 14, bold: true, color: { argb: NAVY } });
+      const t = ws.getCell("B1"); t.value = `${title} — ${name} (${idTxt})`; t.font = font({ size: 14, bold: true, color: { argb: NAVY } });
       const n2 = ws.getCell("B2"); n2.value = `Observed hourly values, ${period}, local time (UTC+7). Source: ${src}. Hours without a measurement left blank.`; n2.font = font({ size: 9, color: { argb: GREY } });
       const kc = [2, 4, 6, 9, 11]; // B D F I K
       C.kpi.labels.forEach((l, i) => {
@@ -206,7 +207,7 @@
           { name: "Daily min", cat: ref(ws, 18, 10, 18, 9 + nd), val: ref(ws, 21, 10, 21, 9 + nd), color: "1BAF7A" }] });
       addChart(ws, { type: "line", title: `Hourly ${title.toLowerCase()} — measured vs model fill (actual dates)`, at: [8, 28], size: [10, 19], yTitle: unit, catFmt: "dd mmm", hourly: NH,
         series: [{ name: `Measured (${info.obsLabel})`, cat: ref(ws, 26, 10, 26, 9 + NH), val: ref(ws, 27, 10, 27, 9 + NH), color: "2A78D6" },
-          { name: "Model fill — MET Norway via Meteostat (not measured)", cat: ref(ws, 26, 10, 26, 9 + NH), val: ref(ws, 28, 10, 28, 9 + NH), color: "8C8C8C", dash: "dash" }] });
+          { name: "Model fill via Meteostat (MET Norway / DWD MOSMIX, not measured)", cat: ref(ws, 26, 10, 26, 9 + NH), val: ref(ws, 28, 10, 28, 9 + NH), color: "8C8C8C", dash: "dash" }] });
     }
     climateSheet("temp", "Temperature", "FFEB6834", "°C", 23, 28, '0.0" °C"');
     climateSheet("hum", "Humidity", "FF1BAF7A", "%", 24, 29, '0" %"');
@@ -215,7 +216,7 @@
     // ================================================================ Rainfall
     {
       const R = st.rain, ws = sheet("Rainfall", "FF5598E7", [2, 15, 12, 12, 14, 12, 12, 3]);
-      const t = ws.getCell("B1"); t.value = `Rainfall (Meteostat) — ${name} (WMO ${wmo} · ${icao})`; t.font = font({ size: 14, bold: true, color: { argb: NAVY } });
+      const t = ws.getCell("B1"); t.value = `Rainfall (Meteostat) — ${name} (${idTxt})`; t.font = font({ size: 14, bold: true, color: { argb: NAVY } });
       const n2 = ws.getCell("B2"); n2.value = "Daily precipitation exactly as Meteostat delivers it (sum of hourly values per local day, UTC+7). Mostly model estimates (MET Norway), NOT measurements — see note."; n2.font = font({ size: 9, color: { argb: GREY } });
       const kc = [2, 4, 6, 9, 11];
       R.kpi.labels.forEach((l, i) => {
@@ -272,7 +273,7 @@
     // ================================================================ Data Reliability
     {
       const R = st.reliability, ws = sheet("Data Reliability", NAVY, [2, 20, 26, 11, 10, 24, 22, 11, 46]);
-      const t = ws.getCell("B1"); t.value = `Data reliability — ${name} (WMO ${wmo} · ${icao})`; t.font = font({ size: 14, bold: true, color: { argb: NAVY } });
+      const t = ws.getCell("B1"); t.value = `Data reliability — ${name} (${idTxt})`; t.font = font({ size: 14, bold: true, color: { argb: NAVY } });
       note(ws, 2, 2, "How far each parameter can be trusted. Rule: hours without a measured value are left blank. Ratings follow the scale in section B (coverage based).");
       section(ws, 4, 2, "A. Reliability by parameter");
       header(ws, 5, 2, ["Parameter", "Source in this file", "Measured hours", "Coverage", "Resolution of these data", "WMO required uncertainty [1]", "Rating", "Main limitation"], { size: 9, height: 30 });
