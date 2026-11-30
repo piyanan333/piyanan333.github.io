@@ -161,6 +161,8 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .map-key span { display: inline-flex; align-items: center; gap: 6px; }
 .map-key i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px #0004; }
 </style>
+<link rel="stylesheet" href="fx.css">
+<script src="fx.js" defer></script>
 </head>
 <body>
 <div class="wrap" id="main">
@@ -575,6 +577,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     if (!V[tab]) tab = "summary";
     document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
     V[tab]();
+    if (window.FX) FX.enter($("view"));
     const b = document.querySelector(`#tabs button[data-tab="${tab}"]`); if (b) b.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 

@@ -126,6 +126,8 @@ a.ap .line b { color: var(--ink); font-family: var(--font-num); font-weight: 500
 a.ap .go { color: var(--accent); font-weight: 500; font-size: .92rem; }
 .badge { justify-self: start; font-size: .78rem; border-radius: 999px; padding: 0 10px; background: var(--warn-soft); color: var(--warn); }
 </style>
+<link rel="stylesheet" href="fx.css">
+<script src="fx.js" defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -200,6 +202,7 @@ a.ap .go { color: var(--accent); font-weight: 500; font-size: .92rem; }
       a.appendChild(info);
       box.appendChild(a);
     });
+    if (window.FX) FX.enter(box);
   }).catch(() => {
     document.getElementById("pick").innerHTML = '<p class="notice">โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง</p>';
   });

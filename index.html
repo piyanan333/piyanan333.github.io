@@ -84,8 +84,10 @@ footer { color: var(--muted); font-size: .85rem; }
 footer a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { a.tool { transition: none; } a.tool:hover { transform: none; } }
 </style>
+<link rel="stylesheet" href="fx.css">
+<script src="fx.js" defer></script>
 </head>
-<body>
+<body data-fx="wind">
 <div class="wrap">
   <nav class="site" aria-label="เมนูเว็บไซต์">
     <a href="./" aria-current="page">หน้าแรก</a>
