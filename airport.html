@@ -7,6 +7,7 @@
 <title>ลมสนามบิน</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="engine.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
@@ -156,6 +157,22 @@ dl.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin
 dl.facts dt { color: var(--muted); }
 dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .loading { color: var(--muted); }
+.picker { gap: 18px; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.presets button { font: 500 .9rem var(--font-body); cursor: pointer; border-radius: 999px; padding: 6px 16px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); }
+.presets button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.range-form { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
+.range-form label { display: grid; gap: 4px; font-size: .9rem; font-weight: 500; }
+.range-form input[type="date"] { font: 500 1rem var(--font-num); color: var(--ink); background: var(--bg); border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.range-form input[type="date"]:focus { outline: none; border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); padding: 9px 22px; font-size: .95rem; }
+.btn.primary:hover { filter: brightness(1.08); background: var(--accent); }
+.err { color: var(--bad); font-size: .9rem; }
+.progress { display: grid; gap: 10px; justify-items: start; }
+.progress .bar-track { width: min(420px, 100%); height: 6px; border-radius: 99px; background: var(--grid); overflow: hidden; }
+.progress .bar-fill { height: 100%; width: 0; background: var(--accent); transition: width .3s ease; }
+.srcline { font-size: .85rem; color: var(--muted); margin-top: 2px; }
+.srcline a { font-weight: 500; }
 .map { height: 320px; border-radius: 8px; border: 1px solid var(--line); z-index: 0; }
 .map-key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .84rem; color: var(--muted); }
 .map-key span { display: inline-flex; align-items: center; gap: 6px; }
@@ -299,7 +316,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
       miss /= Math.min(24, N - d * 24);
       const x0 = X(d * 24), x1 = X(Math.min(N - 1, d * 24 + 24));
       if (miss > 0) el("rect", { x: x0, y: CB - 22 * miss, width: Math.max(1, x1 - x0 - 1), height: 22 * miss, fill: "var(--miss)" }, svg);
-      if (d % 7 === 0) { el("line", { x1: x0, x2: x0, y1: T, y2: B, stroke: "var(--grid)" }, svg); el("text", { x: x0 + 3, y: CB + 16, "font-size": 11, fill: "var(--muted)" }, svg, thDay(H[d * 24][0])); }
+      if (d % TK(N / 24) === 0) { el("line", { x1: x0, x2: x0, y1: T, y2: B, stroke: "var(--grid)" }, svg); el("text", { x: x0 + 3, y: CB + 16, "font-size": 11, fill: "var(--muted)" }, svg, tickLabel(H[d * 24][0], N / 24)); }
     }
     el("line", { x1: L, x2: W - Rr, y1: CB, y2: CB, stroke: "var(--line)" }, svg);
     const path = arr => { let d = "", on = false; arr.forEach((v, i) => { if (!isNum(v)) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1); on = true; }); return d; };
@@ -318,6 +335,8 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     hit.addEventListener("pointermove", show); hit.addEventListener("pointerdown", show);
     hit.addEventListener("pointerleave", () => cur.setAttribute("opacity", 0));
   }
+  const TK = days => days <= 60 ? 7 : Math.ceil(days / 8);
+  const tickLabel = (s, days) => days > 300 ? `${thDay(s)} ${String(+s.slice(0, 4) + 543).slice(2)}` : thDay(s);
   function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const m = x / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
 
   function barChart(svg, days, totals, reports, unit) {
@@ -332,7 +351,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
         const r = el("rect", { x: X(i) + 1.5, y: Y(v), width: bw - 3, height: B - Y(v), fill: reports[i] ? "var(--c4)" : "var(--c2)", rx: 1.5 }, svg);
         el("title", {}, r, `${thDay(d)}: ${f(v)} ${unit}`);
       }
-      if (i % 7 === 0) el("text", { x: X(i) + 2, y: B + 16, "font-size": 11, fill: "var(--muted)" }, svg, thDay(d));
+      if (i % TK(N) === 0) el("text", { x: X(i) + 2, y: B + 16, "font-size": 11, fill: "var(--muted)" }, svg, tickLabel(d, N));
     });
     el("line", { x1: L, x2: W - Rr, y1: B, y2: B, stroke: "var(--line)" }, svg);
   }
@@ -377,7 +396,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
         <div class="tile"><span class="k">ลมเบาทิศไม่แน่นอน (VRB)</span><span class="v">${pct(s.vrb)}</span></div>
         <div class="tile"><span class="k">ชั่วโมงที่วัดจริง</span><span class="v">${s.observed}<small> / ${s.hours}</small></span><span class="n">${pct(cov)}</span></div>
       </div>
-      ${cov < 0.8 ? `<p class="notice">สถานีนี้มีข้อมูลวัดจริงเพียง ${pct(cov, 0)} ของชั่วโมงทั้งหมด และแทบไม่มีข้อมูลหลังวันที่ 10 พ.ย. ตัวเลขทั้งช่วงจึงสะท้อนช่วง 15 ต.ค. – 10 พ.ย. เป็นหลัก</p>` : ""}
+      ${cov < 0.8 ? `<p class="notice">ช่วงที่เลือกมีข้อมูลวัดจริงเพียง ${pct(cov, 0)} ของชั่วโมงทั้งหมด${gapNote()} ใช้ตัวเลขด้วยความระวัง</p>` : ""}
       <div class="two">
         <section class="panel"><h2>Wind rose</h2><p class="sub">ร้อยละของชั่วโมงที่วัดจริงทั้งหมด แยกตามทิศที่ลมพัดมาและช่วงความเร็ว</p><div class="rose" id="rose"></div>${roseLegend()}</section>
         <div class="stack">
@@ -410,6 +429,13 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
       return h[9] === "MISSING" ? "ไม่มีรายงาน" + (isNum(mod[i]) ? ` · แบบจำลอง ${f(mod[i])} m/s` : "")
         : `${f(h[8])} m/s (${f(h[4])} km/h) · ` + (h[9] === "OBS" ? `จากทิศ ${h[2]}° (${h[10]})` : STATUS_TH[h[9]]); }, [0, 10]);
   };
+
+  function gapNote() {
+    const withData = ST.daily.filter(d => d[2] > 0);
+    if (!withData.length) return " และไม่มีข้อมูลวัดเลย";
+    const last = withData[withData.length - 1][0], idx = ST.daily.findIndex(d => d[0] === last);
+    return ST.daily.length - 1 - idx >= 2 ? ` และไม่มีข้อมูลวัดหลังวันที่ ${thDate(last)}` : "";
+  }
 
   V.station = () => {
     const facts = ST.facts.map(r => tr([td(esc(FACT_TH[r[0]] || r[0].replace("Programme: ", "โครงการ ")), "t"),
@@ -453,16 +479,17 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     "Pressure (hPa)", "Pressure source", "Precipitation (mm) * Meteostat incl. model", "Precip source", "Hour (local)", "Temp observed (°C)", "RH observed (%)",
     "Pressure observed (hPa)", "Wind speed MODEL (km/h)", "Wind dir MODEL (°)", "Temp MODEL (°C)", "RH MODEL (%)", "Pressure MODEL (hPa)"];
   V.hourly = () => {
-    const rows = ST.hourly.map(h => tr([td(thDT(h[0]), "l"), td(h[1].slice(5)), td(h[2] ?? "–", h[2] == null ? "miss" : ""), td(f(h[8], 2), h[9] === "MISSING" ? "miss" : ""),
+    const CAP = 3000, shown = ST.hourly.length > CAP ? ST.hourly.slice(-CAP) : ST.hourly;
+    const rows = shown.map(h => tr([td(thDT(h[0]), "l"), td(h[1].slice(5)), td(h[2] ?? "–", h[2] == null ? "miss" : ""), td(f(h[8], 2), h[9] === "MISSING" ? "miss" : ""),
       td(f(h[4], 1), h[9] === "MISSING" ? "miss" : ""), td(`<span class="st-${h[9]}">${STATUS_TH[h[9]] || h[9]}</span>`), td(h[10] ?? "–"), td(h[12] ?? "–"),
       td(f(h[23], 1)), td(h[24] ?? "–"), td(f(h[25], 1)), td(f(h[20], 1)), td(esc(h[5] ?? "–"), "src")], h[9] === "MISSING" ? "empty" : ""));
     $("view").innerHTML = `
-      <section class="panel"><div class="row-actions"><h2 style="margin-right:auto">ข้อมูลรายชั่วโมง ${ST.hourly.length} ชั่วโมง</h2>
+      <section class="panel"><div class="row-actions"><h2 style="margin-right:auto">ข้อมูลรายชั่วโมง ${ST.hourly.length.toLocaleString()} ชั่วโมง</h2>
         <button class="btn" type="button" id="dl">ดาวน์โหลด CSV (ครบ 31 คอลัมน์)</button></div>
-        <p class="sub">ช่องลม อุณหภูมิ ความชื้น ความกดอากาศ แสดงเฉพาะค่าที่วัดจริง ชั่วโมงที่ไม่มีรายงานเป็นสีจาง ฝนเป็นค่าจาก Meteostat ซึ่งรวมค่าจากแบบจำลอง ไฟล์ CSV มีทุกคอลัมน์เหมือนแท็บ Hourly ใน Excel รวมค่าจากแบบจำลอง</p>
+        <p class="sub">ช่องลม อุณหภูมิ ความชื้น ความกดอากาศ แสดงเฉพาะค่าที่วัดจริง ชั่วโมงที่ไม่มีรายงานเป็นสีจาง ฝนเป็นค่าจาก Meteostat ซึ่งรวมค่าจากแบบจำลอง ไฟล์ CSV มีทุกคอลัมน์เหมือนแท็บ Hourly ใน Excel รวมค่าจากแบบจำลอง${ST.hourly.length > CAP ? ` <b>ตารางแสดง ${CAP.toLocaleString()} ชั่วโมงล่าสุด ดาวน์โหลด CSV เพื่อดูครบทุกชั่วโมง</b>` : ""}</p>
         ${table([["เวลาไทย", "l"], ["UTC"], ["ทิศ (°)"], ["m/s"], ["km/h"], ["สถานะ"], ["ทิศ 16"], ["ช่วงความเร็ว"], ["อุณหภูมิ °C"], ["ความชื้น %"], ["ความกด hPa"], ["ฝน mm*"], ["แหล่งข้อมูลลม", "l"]], rows)}
       </section>`;
-    $("dl").onclick = () => download(`${ST.name.replace(/\s+/g, "_")}_${WMO}_hourly.csv`, HOURLY_HEAD, ST.hourly);
+    $("dl").onclick = () => download(`${ST.name.replace(/\s+/g, "_")}_${WMO}_${(ST.range || []).join("_")}_hourly.csv`, HOURLY_HEAD, ST.hourly);
   };
 
   V.daily = () => {
@@ -475,7 +502,7 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
         ${table([["วันที่", "l"], ["ชม."], ["วัดจริง"], ["ไม่มีข้อมูล"], ["สงบ"], ["VRB"], ["เฉลี่ย m/s"], ["สูงสุด m/s"], ["เฉลี่ย km/h"], ["สูงสุด km/h"], ["กระโชก*"], ["ทิศหลัก"], ["สัดส่วน"]], rows)}
         <p class="hint">* ลมกระโชก: Meteostat ระบุหน่วย km/h แต่ค่าดูเหมือนเป็น knot ตรวจกับ METAR ต้นฉบับก่อนใช้</p>
       </section>`;
-    $("dl").onclick = () => download(`${ST.name.replace(/\s+/g, "_")}_${WMO}_daily.csv`, head, ST.daily);
+    $("dl").onclick = () => download(`${ST.name.replace(/\s+/g, "_")}_${WMO}_${(ST.range || []).join("_")}_daily.csv`, head, ST.daily);
   };
 
   function climateView(key, title, unit, iObs, iModel, d = 1) {
@@ -581,17 +608,131 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     const b = document.querySelector(`#tabs button[data-tab="${tab}"]`); if (b) b.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
-  WMO = new URLSearchParams(location.search).get("wmo") || "48565";
+  const Q = new URLSearchParams(location.search);
+  WMO = Q.get("wmo") || "48565";
+  const FROM = Q.get("from"), TO = Q.get("to"), EXCEL = ["2026-10-15", "2026-11-20"];
+  const MIN = "2000-01-01", MAXDAYS = 3653;
+  const todayL = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const addDays = (s, n) => new Date(Date.parse(s + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const spanDays = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+  const go = (f, t, extra = "") => { location.search = `?wmo=${WMO}&from=${f}&to=${t}${extra}`; };
+  let BASE;
+
   $("tabs").innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="false">${l}</button>`).join("");
   $("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (location.hash.slice(1) === b.dataset.tab) show(b.dataset.tab); else location.hash = b.dataset.tab; });
-  window.addEventListener("hashchange", () => D && show(location.hash.slice(1)));
+  window.addEventListener("hashchange", () => ST && show(location.hash.slice(1)));
+
+  function validRange(f, t) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(f || "") || !/^\d{4}-\d\d-\d\d$/.test(t || "")) return "กรุณาเลือกวันที่เริ่มต้นและวันที่สิ้นสุด";
+    if (f > t) return "วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด";
+    if (f < MIN) return "มีข้อมูลตั้งแต่ 1 ม.ค. 2543 (ค.ศ. 2000) เป็นต้นไป";
+    if (t > todayL()) return "วันที่สิ้นสุดต้องไม่เกินวันนี้";
+    if (spanDays(f, t) > MAXDAYS) return "เลือกได้ไม่เกิน 10 ปีต่อครั้ง";
+    return "";
+  }
+
+  function pickerView() {
+    $("tabs").hidden = true;
+    $("subtitle").textContent = "เลือกช่วงวันที่ที่ต้องการดู ระบบจะดึงข้อมูลรายชั่วโมงจาก Meteostat มาคำนวณทันที";
+    const t = todayL(), y = +t.slice(0, 4), m = t.slice(0, 7);
+    const prevM = new Date(Date.UTC(y, +t.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
+    const prevMEnd = addDays(m + "-01", -1);
+    const P = [["7 วันล่าสุด", addDays(t, -6), t], ["30 วันล่าสุด", addDays(t, -29), t], ["เดือนนี้", m + "-01", t],
+      ["เดือนที่แล้ว", prevM + "-01", prevMEnd], ["ปีนี้", y + "-01-01", t], ["12 เดือนล่าสุด", addDays(t, -364), t], [`ทั้งปี ${y - 1 + 543}`, `${y - 1}-01-01`, `${y - 1}-12-31`]];
+    $("view").innerHTML = `
+      <section class="panel picker">
+        <div><h2>เลือกช่วงวันที่</h2><p class="sub">ข้อมูลรายชั่วโมงจาก Meteostat มีตั้งแต่ปี 2543 (ค.ศ. 2000) ถึงวันนี้ เวลาไทย เลือกได้สูงสุด 10 ปีต่อครั้ง</p></div>
+        <div class="presets" role="group" aria-label="ช่วงวันที่ที่ใช้บ่อย">${P.map((p, i) => `<button type="button" data-i="${i}">${p[0]}</button>`).join("")}</div>
+        <form class="range-form" id="rf" novalidate>
+          <label for="rf-from">ตั้งแต่วันที่<input type="date" id="rf-from" min="${MIN}" max="${t}" value="${addDays(t, -29)}" required></label>
+          <label for="rf-to">ถึงวันที่<input type="date" id="rf-to" min="${MIN}" max="${t}" value="${t}" required></label>
+          <button class="btn primary" type="submit">ดูข้อมูล →</button>
+        </form>
+        <p class="err" id="rf-err" hidden></p>
+        <p class="hint">ใช้เวลาโหลดประมาณ 1 วินาทีต่อปีของข้อมูล ข้อมูลวัดจริงของวันนี้และเมื่อวานอาจยังเข้ามาไม่ครบ</p>
+      </section>
+      <section class="panel">
+        <h3>ชุดข้อมูลในรายงาน Excel</h3>
+        <p class="sub">15 ต.ค. – 20 พ.ย. 2569 ตัวเลขตรงกับไฟล์ Excel ที่ดาวน์โหลดเมื่อ 20 พ.ย. 2569 ไม่ต้องดึงข้อมูลใหม่</p>
+        <div class="row-actions"><button class="btn" type="button" id="excel-set">เปิดชุดข้อมูลในรายงาน</button>
+          <button class="btn" type="button" id="excel-live">ช่วงเดียวกัน แต่ดึงข้อมูลล่าสุด</button></div>
+      </section>`;
+    document.querySelectorAll(".presets button").forEach(b => { b.onclick = () => { const p = P[+b.dataset.i]; go(p[1], p[2]); }; });
+    $("rf").addEventListener("submit", e => {
+      e.preventDefault();
+      const f = $("rf-from").value, t2 = $("rf-to").value, msg = validRange(f, t2);
+      if (msg) { $("rf-err").textContent = msg; $("rf-err").hidden = false; return; }
+      go(f, t2);
+    });
+    $("excel-set").onclick = () => go(EXCEL[0], EXCEL[1]);
+    $("excel-live").onclick = () => go(EXCEL[0], EXCEL[1], "&src=live");
+    if (window.FX) FX.enter($("view"));
+  }
+
+  function periodRows(R) {
+    const s = R.summary;
+    return [["Period start (local)", R.range[0], "เวลาไทย UTC+7"], ["Period end (local)", R.range[1] + " 23:00", "ชั่วโมงสุดท้ายของช่วง"],
+      ["Hours in period", s.hours, ""], ["Observed hours", s.observed, "วัดได้ + ลมสงบ + VRB"],
+      ["Hours without measurement (blank)", s.hours - s.observed, "เว้นว่างและไม่นำมาคิด ตัดค่าจากแบบจำลองออกแล้ว"],
+      ["Observed coverage", s.observed / s.hours, ""], ["Mean wind speed (m/s)", s.mean, "เฉลี่ยจากชั่วโมงที่วัดจริง"],
+      ["Mean wind speed (km/h)", s.mean == null ? null : s.mean * 3.6, ""], ["Max hourly wind speed (m/s)", s.max, ""],
+      ["Max hourly wind speed (km/h)", s.max == null ? null : s.max * 3.6, ""],
+      ["Max gust (Meteostat value *)", s.gust, s.gust == null ? "ไม่มีค่าลมกระโชกในช่วงนี้" : "Meteostat ระบุหน่วย km/h แต่อาจเป็น knot ตรวจ METAR ต้นฉบับก่อนใช้"],
+      ["Prevailing direction (from)", s.prevailing, "ทิศที่พบบ่อยที่สุดใน 16 ทิศ"], ["Prevailing share", s.prev_share, "ของชั่วโมงที่วัดจริง"],
+      ["Calm share", s.calm, "ความเร็ว < 0.5 m/s"], ["Variable (VRB) share", s.vrb, "ลมเบาที่ไม่มีทิศ"]];
+  }
+  const STATION_NOTES = {
+    "48565": ["ตำแหน่งสถานี: WMO OSCAR และ API ของกรมอุตุนิยมวิทยาให้พิกัด 8.1450 N, 98.3144 E ส่วน Meteostat ให้ 8.1167 N, 98.3167 E บนสนามบิน ค่าลมมาจาก METAR ของสนามบิน ตำแหน่งเครื่องวัดจริงยังไม่ได้ยืนยัน",
+      "ลมกระโชก: Meteostat ระบุหน่วย km/h แต่ METAR รายงานลมกระโชกเมื่อแรงกว่าลมเฉลี่ยอย่างน้อย 10 kt และค่าที่พบเข้ากับหน่วย knot มากกว่า ตรวจ METAR ต้นฉบับก่อนใช้"],
+    "48563": ["Meteostat ไม่ได้เชื่อมสถานี 48563 กับรหัสสนามบิน VTSG จึงไม่มี METAR ของกระบี่ ค่าวัดจริงทั้งหมดมาจาก GHCNh ซึ่งมาช้าและขาดเป็นช่วงๆ"],
+  };
+
+  function liveView() {
+    $("subtitle").innerHTML = `${thDate(FROM)} – ${thDate(TO)} · เวลาไทย (UTC+7) · <a href="?wmo=${WMO}">เปลี่ยนช่วงวันที่</a>`;
+    const isExcel = FROM === EXCEL[0] && TO === EXCEL[1] && Q.get("src") !== "live";
+    const setSrc = html => { let el = $("srcline"); if (!el) { el = document.createElement("p"); el.id = "srcline"; el.className = "srcline"; $("subtitle").after(el); } el.innerHTML = html; };
+    if (isExcel) {
+      ST = BASE; ST.range = EXCEL;
+      setSrc(`ข้อมูลชุดเดียวกับรายงาน Excel (ดาวน์โหลดจาก Meteostat เมื่อ 20 พ.ย. 2569) · <a href="?wmo=${WMO}&from=${FROM}&to=${TO}&src=live">ดึงข้อมูลล่าสุดของช่วงนี้</a>`);
+      show(location.hash.slice(1)); return;
+    }
+    const years = +TO.slice(0, 4) - +FROM.slice(0, 4) + 1;
+    $("view").innerHTML = `<section class="panel progress"><h2>กำลังดึงข้อมูลจาก Meteostat…</h2>
+      <p class="sub" id="pg-text">เตรียมดาวน์โหลด ${years} ไฟล์</p><div class="bar-track"><div class="bar-fill" id="pg-bar"></div></div></section>`;
+    const fetched = new Date().toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
+    WindEngine.load(WMO, FROM, TO, (y, y0, y1) => {
+      $("pg-text").textContent = `กำลังดาวน์โหลดข้อมูลปี ${y + 543} (${y - y0 + 1}/${y1 - y0 + 1})`;
+      $("pg-bar").style.width = ((y - y0) / (y1 - y0 + 1) * 100 + 10) + "%";
+    }).then(rows => {
+      $("pg-text").textContent = `คำนวณ ${rows.length.toLocaleString()} ชั่วโมง…`; $("pg-bar").style.width = "100%";
+      return new Promise(r => setTimeout(() => r(rows), 30));
+    }).then(rows => {
+      const R = WindEngine.compute(rows, FROM, TO, { wmo: WMO, fetched, scale: BASE.reliability.scale, refs: BASE.reliability.refs, stationIssues: STATION_NOTES[WMO] || [] });
+      ST = Object.assign({}, BASE, R, { period: periodRows(R) });
+      setSrc(`ข้อมูลสดจาก Meteostat · ดึงเมื่อ ${fetched}`);
+      show(location.hash.slice(1));
+    }).catch(err => {
+      const inExcel = FROM >= EXCEL[0] && TO <= EXCEL[1];
+      $("view").innerHTML = `<section class="panel"><p class="notice">ดึงข้อมูลจาก Meteostat ไม่สำเร็จ (${esc(err.message || err)})</p>
+        <div class="row-actions"><button class="btn primary" type="button" id="retry">ลองใหม่</button>
+        ${inExcel ? `<button class="btn" type="button" id="fallback">ใช้ชุดข้อมูลในรายงาน Excel แทน</button>` : ""}
+        <a class="btn" href="?wmo=${WMO}">เปลี่ยนช่วงวันที่</a></div></section>`;
+      $("retry").onclick = () => location.reload();
+      if (inExcel) $("fallback").onclick = () => go(EXCEL[0], EXCEL[1]);
+    });
+  }
 
   fetch("wind-data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
-    D = d; ST = d.stations[WMO];
-    if (!ST) { $("view").innerHTML = '<p class="notice">ไม่พบสนามบินนี้ <a href="wind.html">กลับไปเลือกสนามบิน</a></p>'; return; }
-    const name = NAMES[WMO] || ST.name;
+    D = d; BASE = d.stations[WMO];
+    if (!BASE) { $("view").innerHTML = '<p class="notice">ไม่พบสนามบินนี้ <a href="wind.html">กลับไปเลือกสนามบิน</a></p>'; return; }
+    const name = NAMES[WMO] || BASE.name;
     document.title = "ลม" + name; $("title").textContent = "ลม" + name;
-    show(location.hash.slice(1));
+    if (!FROM || !TO || validRange(FROM, TO)) {
+      pickerView();
+      if (FROM || TO) { $("rf-err").textContent = validRange(FROM, TO); $("rf-err").hidden = false; }
+      return;
+    }
+    liveView();
   }).catch(() => { $("view").innerHTML = '<p class="notice">โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง</p>'; });
 })();
 </script>

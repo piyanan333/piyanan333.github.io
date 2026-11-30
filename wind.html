@@ -139,7 +139,7 @@ a.ap .go { color: var(--accent); font-weight: 500; font-size: .92rem; }
 
   <header>
     <h1>ลมสนามบิน</h1>
-    <p class="sub">เลือกสนามบินเพื่อดูทิศทางและความเร็วลมรายชั่วโมง 15 ต.ค. – 20 พ.ย. 2569 (เวลาไทย) ตัวเลขทุกตัวคิดจากชั่วโมงที่ตรวจวัดจริงเท่านั้น</p>
+    <p class="sub">เลือกสนามบิน แล้วเลือกช่วงวันที่ที่ต้องการดู ระบบดึงข้อมูลรายชั่วโมงจาก Meteostat มาคำนวณทันที ตัวเลขทุกตัวคิดจากชั่วโมงที่ตรวจวัดจริงเท่านั้น</p>
   </header>
 
   <section class="pick" id="pick" aria-label="รายชื่อสนามบิน">
@@ -149,9 +149,9 @@ a.ap .go { color: var(--accent); font-weight: 500; font-size: .92rem; }
   <section class="panel notes">
     <h2>ที่มาของข้อมูล</h2>
     <ul>
-      <li>ข้อมูลรายชั่วโมงจาก <a href="https://meteostat.net" target="_blank" rel="noopener">Meteostat</a> (สัญญาอนุญาต CC BY-NC 4.0) รวบรวมจากรายงาน METAR และ SYNOP ของกรมอุตุนิยมวิทยา ดาวน์โหลดเมื่อ 20 พ.ย. 2569</li>
+      <li>ข้อมูลรายชั่วโมงจาก <a href="https://meteostat.net" target="_blank" rel="noopener">Meteostat</a> (สัญญาอนุญาต CC BY-NC 4.0) รวบรวมจากรายงาน METAR และ SYNOP ของกรมอุตุนิยมวิทยา มีข้อมูลตั้งแต่ปี 2543 (ค.ศ. 2000)</li>
       <li>ข้อมูลสถานีจาก <a href="https://oscar.wmo.int/surface/" target="_blank" rel="noopener">WMO OSCAR/Surface</a></li>
-      <li>ภาพเล็กในแต่ละการ์ดคือ wind rose ย่อ ทิศลมคือทิศที่ลมพัดมาจาก</li>
+      <li>ภาพเล็กและตัวเลขในการ์ดเป็นตัวอย่างจากช่วง 15 ต.ค. – 20 พ.ย. 2569 ทิศลมคือทิศที่ลมพัดมาจาก</li>
     </ul>
   </section>
 </div>
@@ -196,9 +196,9 @@ a.ap .go { color: var(--accent); font-weight: 500; font-size: .92rem; }
       info.innerHTML = `<h2>${NAMES[wmo] ? NAMES[wmo][0] : st.name}</h2>
         <span class="line num">WMO ${wmo} · ${st.icao}</span>
         <span class="line">ลมหลักจากทิศ <b>${s.prevailing}</b> · เฉลี่ย <b>${s.mean.toFixed(1)} m/s</b></span>
-        <span class="line">ข้อมูลวัดจริง <b>${pct(cov)}</b> ของชั่วโมงทั้งหมด</span>
+        <span class="line">ข้อมูลวัดจริง <b>${pct(cov)}</b> (ตัวอย่าง 15 ต.ค. – 20 พ.ย. 69)</span>
         ${cov < 0.8 ? '<span class="badge">ข้อมูลขาดเกือบครึ่ง</span>' : ""}
-        <span class="go">ดูรายละเอียด →</span>`;
+        <span class="go">เลือกช่วงวันที่ →</span>`;
       a.appendChild(info);
       box.appendChild(a);
     });
