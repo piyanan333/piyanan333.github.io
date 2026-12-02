@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="สถานีวัดระดับน้ำทะเลและน้ำขึ้นน้ำลงทั่วประเทศไทยบนแผนที่ พร้อมค่าระดับน้ำล่าสุด กราฟย้อนหลัง ลิงก์ไปยังคลังข้อมูล และระดับอ้างอิงของทุกค่า">
+<title>สถานีวัดระดับน้ำทะเล</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+/* Layout: Thailand map on the left (sticky on wide screens), station index on the right, then one full-width sheet for the chosen station
+   (facts → figures → chart → downloads), then datum and source sheets. */
+.wrap { max-width: 1320px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.side { display: grid; gap: 14px; min-width: 0; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* map inside a chart neatline (double border) */
+.map-box {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); margin: 4px;
+  background: var(--panel); border: 1px solid var(--rule); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--rule);
+}
+#map { height: calc(100vh - 40px); max-height: 900px; min-height: 420px; z-index: 0; }
+@media (max-width: 900px) { .map-box { position: relative; top: 0; } #map { height: 58vh; min-height: 340px; } }
+.map-caption {
+  position: absolute; left: 66px; top: 10px; z-index: 500; max-width: calc(100% - 80px);
+  background: var(--panel); border: 1px solid var(--rule); padding: 5px 12px; font-size: .86rem; pointer-events: none;
+}
+.map-caption b { font-size: .98rem; font-weight: 600; }
+.legend {
+  position: absolute; right: 10px; bottom: 26px; z-index: 500; background: var(--panel); border: 1px solid var(--rule);
+  padding: 8px 12px; font-size: .8rem; display: grid; gap: 2px;
+}
+.legend b { font-weight: 600; }
+.legend span { display: flex; align-items: center; gap: 7px; }
+.legend i, .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); flex: none; }
+@media (max-width: 560px) { .legend { display: none; } .map-caption { left: 10px; top: auto; bottom: 44px; max-width: calc(100% - 20px); } }
+
+/* controls */
+.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+input.search { flex: 1 1 260px; min-width: 0; font-family: var(--font-body); font-weight: 400; background: var(--panel); }
+.count { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+
+/* station index: ruled rows, not cards */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 24px; border-top: 2px solid var(--rule); }
+.grp { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 14px 2px 6px; font-size: .9rem; font-weight: 600; border-bottom: 1px solid var(--rule); }
+.grp small { font-weight: 400; color: var(--muted); font-size: .82rem; }
+@media (max-width: 560px) { .grp { flex-wrap: wrap; row-gap: 0; } .grp small { flex: 1 0 100%; padding-left: 19px; } }
+a.stn {
+  display: grid; gap: 1px; align-content: start; text-decoration: none; color: inherit; min-height: 44px;
+  border-bottom: 1px solid var(--line); padding: 9px 8px 10px;
+}
+a.stn:hover, a.stn:focus-visible, a.stn.hot { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--mark); }
+a.stn[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--ink); }
+a.stn .nm { font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+a.stn .ids { font-size: .8rem; color: var(--muted); }
+a.stn .q { font-size: .82rem; color: var(--muted); overflow-wrap: anywhere; }
+a.stn .q b { font: 500 .95rem/1.5 var(--font-num); color: var(--accent); font-variant-numeric: tabular-nums; }
+a.stn .q.stale b { color: var(--warn); }
+.empty { padding: 18px 2px; }
+
+/* station sheet */
+#detail { scroll-margin-top: 12px; }
+.d-head { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: end; justify-content: space-between; min-width: 0; }
+.d-head > div { display: grid; gap: 2px; min-width: 0; }
+.d-head h2 span { font-weight: 400; color: var(--muted); }
+#d-body { display: grid; gap: 14px; min-width: 0; }
+#d-body > *, .d-cols > * { min-width: 0; }
+.d-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px 32px; align-items: start; }
+@media (max-width: 900px) { .d-cols { grid-template-columns: minmax(0, 1fr); } }
+.d-text { display: grid; gap: 10px; font-size: .93rem; }
+.d-text p { max-width: 75ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.range label { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); }
+.range input[type="date"] { font-size: .92rem; padding: 8px 10px; }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 24px; border-top: 1px solid var(--rule); }
+.fig { display: grid; padding: 8px 0 9px; border-bottom: 1px solid var(--line); min-width: 0; }
+.fig span { font-size: .8rem; color: var(--muted); }
+.fig b { font: 500 1.35rem/1.4 var(--font-num); font-variant-numeric: tabular-nums; }
+.fig small { font: .78rem/1.5 var(--font-num); color: var(--muted); }
+.chart-box { overflow-x: auto; border: 1px solid var(--line); }
+.chart-box svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.readout { font-size: .86rem; color: var(--muted); min-height: 1.6em; }
+.datum { display: inline-block; font: 500 .78rem/1.6 var(--font-num); padding: 0 7px; border: 1px solid var(--field); color: var(--ink); white-space: nowrap; }
+.datum.unknown { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
+
+/* sources */
+.scroll-x { overflow-x: auto; }
+table.src td, table.src th { white-space: normal; text-align: left; font-family: var(--font-body); min-width: 130px; }
+table.src th { position: static; }
+.notes { font-size: .86rem; color: var(--muted); display: grid; gap: 4px; }
+.notes p, .panel > p { max-width: 90ch; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: .93rem; max-width: 90ch; }
+
+/* map markers */
+.leaflet-tooltip.stn-tip { font: 600 .82rem var(--font-body); padding: 3px 9px; border-radius: 0; border: 1px solid #13232a; box-shadow: none; color: #13232a; }
+@keyframes pulse { 0% { stroke-opacity: .9; stroke-width: 2; } 100% { stroke-opacity: 0; stroke-width: 22; } }
+.pulse { animation: pulse 1.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+</style>
+<link rel="stylesheet" href="fx.css">
+<script src="fx.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <nav class="site" aria-label="เมนูเว็บไซต์">
+    <span class="brand">เครื่องมืองานวิศวกรรม</span>
+    <a href="./">หน้าแรก</a>
+    <a href="coordinate.html">แปลงพิกัด</a>
+    <a href="wind.html">สถานีลม</a>
+    <a href="tide.html" aria-current="page">ระดับน้ำทะเล</a>
+    <a href="benchmark.html">หมุดระดับ</a>
+    <a href="bathy.html">ความลึกทะเล</a>
+    <a href="boq.html">BOQ</a>
+  </nav>
+
+  <header class="page">
+    <span class="tag">Water level — datum stated per station · station list as of <b id="tag-date">–</b></span>
+    <h1>สถานีวัดระดับน้ำทะเล</h1>
+    <p class="sub">สถานีวัดระดับน้ำทะเลและน้ำขึ้นน้ำลงของไทยจาก 4 แหล่ง ชี้ที่ชื่อสถานีเพื่อดูตำแหน่งบนแผนที่ กดเพื่อดูค่าล่าสุด กราฟ หรือลิงก์ไปยังคลังข้อมูล ทุกค่าระบุระดับอ้างอิงกำกับไว้ ค่าจากต่างแหล่งใช้ระดับอ้างอิงต่างกัน ห้ามนำมาเทียบกันโดยตรง</p>
+  </header>
+
+  <div class="layout">
+  <div class="map-box">
+    <div id="map" role="img" aria-label="แผนที่ประเทศไทยแสดงตำแหน่งสถานีวัดระดับน้ำทะเล"></div>
+    <div class="legend" aria-hidden="true">
+      <b>หน้านี้แสดงอะไรได้</b>
+      <span><i style="background:var(--q1)"></i>ค่าสดและกราฟ (m MSL ตามที่ สสน. ระบุ)</span>
+      <span><i style="background:var(--q3)"></i>กราฟจากสำเนาข้อมูล</span>
+      <span><i style="background:var(--q0)"></i>ตำแหน่งและลิงก์เท่านั้น</span>
+    </div>
+    <div class="map-caption" id="cap"><b>ประเทศไทย</b> · <span id="cap-n">–</span> สถานี</div>
+  </div>
+
+  <div class="side">
+  <div class="controls">
+    <input class="search" id="q" type="search" placeholder="ค้นหาชื่อสถานีหรือจังหวัด เช่น เกาะหลัก, ภูเก็ต, Ko Lak" aria-label="ค้นหาสถานี">
+    <div class="chips" id="filters" role="group" aria-label="กรองตามข้อมูลที่แสดงได้">
+      <button class="chip" type="button" data-f="all" aria-pressed="true">ทั้งหมด</button>
+      <button class="chip" type="button" data-f="live" aria-pressed="false">ค่าสด</button>
+      <button class="chip" type="button" data-f="snap" aria-pressed="false">กราฟย้อนหลัง</button>
+      <button class="chip" type="button" data-f="link" aria-pressed="false">ลิงก์</button>
+    </div>
+    <span class="count" id="count"></span>
+  </div>
+
+  <section class="grid" id="grid" aria-label="รายชื่อสถานี"><p class="empty">กำลังโหลดรายชื่อสถานี…</p></section>
+  </div>
+  </div>
+
+  <section class="panel" id="detail" aria-live="polite" hidden></section>
+
+  <section class="panel">
+    <h2>ระดับอ้างอิงของค่าระดับน้ำ</h2>
+    <p>ค่าระดับน้ำจะมีความหมายเมื่อรู้ว่าวัดจากระดับใด หน้านี้ไม่แปลงค่าระหว่างระดับอ้างอิง และไม่นำค่าที่ระดับอ้างอิงต่างกันมาไว้ในกราฟเดียวกัน</p>
+    <ul class="plain">
+      <li><span class="datum">m MSL</span> ระดับน้ำทะเลปานกลาง (ม.รทก.) ตามที่ สสน. ระบุในข้อมูลโทรมาตร ใช้กับสถานีกลุ่ม “ค่าสด” ผู้ให้ข้อมูลไม่ได้เผยแพร่รายละเอียดการโยงระดับของแต่ละสถานี จึงยืนยันไม่ได้ว่าทุกสถานีโยงกับ รทก. ของประเทศ (เกาะหลัก พ.ศ. 2458) ได้ถูกต้องเท่ากัน ตัวอย่างที่ตรวจเมื่อ 26 พ.ย. 2569: น้ำขึ้นสูงสุดรอบเดียวกันที่ 5 สถานีรอบอ่าวไทยตอนบนอ่านได้ +1.53 ถึง +2.26 m (บางปะกง +1.53 คลองโคน +1.78 ป้อมพระจุลจอมเกล้า +1.89 ท่าจีน +2.06 บางตะบูน +2.26) ต่างกันมากกว่าที่ระดับน้ำจริงจะต่างกันได้ จึงไม่ควรนำค่า m MSL ของต่างสถานีมาเทียบกันโดยตรง</li>
+      <li><span class="datum">station zero</span> ศูนย์ของสถานี คือศูนย์ของไม้วัดหรือเครื่องวัดที่สถานีนั้น ใช้กับข้อมูล UHSLC ไม่ใช่ MSL และต้นทางไม่ได้ระบุว่าตรงกับระดับอ้างอิงของมาตราน้ำหรือแผนที่เดินเรือหรือไม่ การหักค่าเฉลี่ยระยะยาวของสถานีเองให้ได้เพียงระดับเทียบกับระดับน้ำทะเลเฉลี่ยของช่วงปีที่ใช้เฉลี่ย ไม่ใช่ รทก. (เกาะหลัก พ.ศ. 2458) ถ้าต้องการค่าเทียบ รทก. ต้องใช้ค่าโยงระดับกับหมุดหลักฐานจากเจ้าของสถานี</li>
+      <li><span class="datum unknown">ไม่ทราบ</span> ระบบต้นทาง ไฟล์ข้อมูล และพจนานุกรมข้อมูลไม่ระบุระดับอ้างอิง ใช้กับสถานีของกรมอุทกศาสตร์และกรมทรัพยากรธรณีในหน้านี้ ให้ถามเจ้าของข้อมูลก่อนนำค่าไปใช้</li>
+      <li>มาตราน้ำของกรมอุทกศาสตร์เป็นค่าทำนาย ไม่ใช่ค่าตรวจวัด ระดับอ้างอิงของแต่ละสถานีระบุไว้ในเล่มมาตราน้ำ</li>
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2>แหล่งข้อมูล</h2>
+    <div class="scroll-x scroll-cue">
+    <table class="src">
+      <thead><tr><th>แหล่ง</th><th>ที่หน้านี้ใช้</th><th>ระดับอ้างอิง</th><th>สิทธิ์การใช้</th><th>วิธีแสดง</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><a href="https://www.thaiwater.net/water/wl" target="_blank" rel="noopener">คลังข้อมูลน้ำแห่งชาติ (Thaiwater)</a><br>สถาบันสารสนเทศทรัพยากรน้ำ (สสน.)</td>
+          <td>สถานีโทรมาตรที่ปากแม่น้ำและชายฝั่ง <span class="n-tw">–</span> สถานี คัดจาก 809 สถานีระดับน้ำ ค่าทุก 10 นาที</td>
+          <td>m MSL (ตามที่ สสน. ระบุ ยังไม่ได้ยืนยัน)</td>
+          <td>ไม่พบข้อความสัญญาอนุญาตบนเว็บไซต์ต้นทาง ข้อมูลเป็นของ สสน.</td>
+          <td>ดึงสดจาก API ของ Thaiwater ทุกครั้งที่เปิดหน้า รายชื่อและตำแหน่งคัดเมื่อ <span class="checked">–</span></td>
+        </tr>
+        <tr>
+          <td><a href="https://uhslc.soest.hawaii.edu/erddap/tabledap/global_hourly_fast.html" target="_blank" rel="noopener">University of Hawaii Sea Level Center</a><br>Fast Delivery hourly</td>
+          <td>เกาะตะเภาน้อย (UH 148) เกาะหลัก (UH 328) รายชั่วโมง ปี 1985 ถึง 2025 และเกาะเมียง (UH 118) ปี 2005 ถึง 2006</td>
+          <td>station zero</td>
+          <td>ใช้และเผยแพร่ต่อได้โดยไม่คิดค่าใช้จ่าย ไม่รับประกันความถูกต้อง อ้างอิง Caldwell, Merrifield &amp; Thompson (2015) <a href="https://doi.org/10.7289/V5V40S7W" target="_blank" rel="noopener">doi:10.7289/V5V40S7W</a></td>
+          <td>สำเนาเมื่อ <span class="checked">–</span> เพราะเบราว์เซอร์อ่านเซิร์ฟเวอร์ ERDDAP ข้ามโดเมนไม่ได้ มีลิงก์ดาวน์โหลดบันทึกเต็มจากต้นทาง</td>
+        </tr>
+        <tr>
+          <td><a href="http://203.147.59.19:3001/map" target="_blank" rel="noopener">กรมอุทกศาสตร์ กองทัพเรือ</a><br>ระบบสถานีวัดระดับน้ำ</td>
+          <td>ชื่อ จังหวัด ตำแหน่ง และชนิดหัววัดของ <span class="n-navy">–</span> สถานี</td>
+          <td>ไม่ทราบ ระบบต้นทางไม่ระบุ</td>
+          <td>© Royal Thai Navy สงวนลิขสิทธิ์ หน้านี้ไม่คัดค่าระดับน้ำมาแสดง</td>
+          <td>สำเนารายชื่อเมื่อ <span class="checked">–</span> ค่าสดให้เปิดดูที่ระบบของกรมอุทกศาสตร์ (ลิงก์ http)</td>
+        </tr>
+        <tr>
+          <td><a href="https://data.dmr.go.th/dataset/tide-water" target="_blank" rel="noopener">กรมทรัพยากรธรณี</a><br>สถานีวัดค่าน้ำขึ้นน้ำลง</td>
+          <td>ตำแหน่งของ <span class="n-dmr">–</span> สถานี และลิงก์ไฟล์ CSV ตามที่หน้าชุดข้อมูลระบุ</td>
+          <td>ไม่ทราบ ไฟล์และพจนานุกรมข้อมูลของต้นทางไม่ระบุ</td>
+          <td>Creative Commons Attribution ตามที่หน้าชุดข้อมูลระบุ</td>
+          <td>สำเนาตำแหน่งจากบริการแผนที่ของกรมเมื่อ <span class="checked">–</span> ตัวไฟล์ CSV เปิดจากลิงก์ต้นทาง</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="hint">มาตราน้ำ (ค่าทำนาย) ของกรมอุทกศาสตร์: <a href="https://hydro.navy.mi.th/waterlaveltable" target="_blank" rel="noopener">มาตราน้ำ พ.ศ. 2569</a> · <a href="https://hydro.navy.mi.th/waterlevel2027" target="_blank" rel="noopener">มาตราน้ำ พ.ศ. 2570</a> · <a href="https://hydro.navy.mi.th/" target="_blank" rel="noopener">hydro.navy.mi.th</a></p>
+  </section>
+
+  <div class="notes">
+    <p>แผนที่ © ผู้ร่วมสร้าง OpenStreetMap · ในแต่ละกลุ่มสถานีเรียงจากเหนือลงใต้ · เวลาทั้งหมดเป็นเวลาประเทศไทย (UTC+7)</p>
+    <p>สถานีกลุ่ม “ค่าสด” เป็นสถานีโทรมาตรเฝ้าระวังน้ำที่ปากแม่น้ำและปากคลอง ไม่ใช่สถานีวัดน้ำทะเลมาตรฐาน ระดับน้ำมีผลของน้ำจากแม่น้ำรวมอยู่ด้วย และเป็นค่าดิบที่ยังไม่ผ่านการตรวจคุณภาพ</p>
+    <p>ระบบ <a href="https://www.ioc-sealevelmonitoring.org/map.php" target="_blank" rel="noopener">IOC Sea Level Station Monitoring</a> ไม่มีสถานีชายฝั่งของไทยที่ส่งข้อมูลอยู่ในวันที่ตรวจ จึงไม่ได้นำมาแสดง</p>
+  </div>
+
+  <footer class="site"><p>ใช้ประกอบการทำงาน ควรตรวจกับข้อมูลต้นฉบับและเจ้าของสถานีก่อนใช้ในงานที่ต้องรับรอง ห้ามใช้เพื่อการเดินเรือ</p><p><a href="./">หน้าแรก</a></p></footer>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const NS = "http://www.w3.org/2000/svg";
+  const BOUNDS = [[5.4, 97.2], [20.6, 105.8]];
+  const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  const DAY = 864e5, HOUR = 36e5, ICT = 7 * HOUR;
+  const TW_API = "https://api-v3.thaiwater.net/api/v1/thaiwater30/public/waterlevel_graph";
+  const TW_MAX_DAYS = 31;
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pad = n => String(n).padStart(2, "0");
+
+  // All times are kept as "Thai wall clock in a UTC Date": ms = real UTC ms + 7 h. Nothing depends on the visitor's time zone.
+  const nowThai = () => Date.now() + ICT;
+  const iso = t => { const d = new Date(t); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; };
+  const hm = t => { const d = new Date(t); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
+  const thDay = t => { const d = new Date(t); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`; };
+  const thDateTime = t => `${thDay(t)} ${hm(t)} น.`;
+  const thDate = s => thDay(Date.parse(s + "T00:00:00Z"));
+  const parseLocal = s => { const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(s || ""); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : NaN; };
+  const signed = (v, d = 2) => { const a = Math.abs(v).toFixed(d); return (+a === 0 ? "" : v > 0 ? "+" : "−") + a; };
+  const plain = (v, d = 3) => v.toFixed(d).replace("-", "−");
+
+  const CLS = { thaiwater: "live", uhslc: "snap", navy: "link", dmr: "link" };
+  const COLOR = { live: "--q1", snap: "--q3", link: "--q0" };
+  const TAGNAME = { thaiwater: "Thaiwater (HII) telemetry", uhslc: "UHSLC Fast Delivery hourly", navy: "Royal Thai Navy Hydrographic Dept", dmr: "Dept of Mineral Resources" };
+  const GROUPS = [
+    ["thaiwater", "ค่าสดทุก 10 นาที", "Thaiwater · m MSL ตามที่ สสน. ระบุ ยังไม่ได้ยืนยัน"],
+    ["uhslc", "บันทึกรายชั่วโมงย้อนหลัง", "UHSLC · station zero"],
+    ["navy", "สถานีกรมอุทกศาสตร์ กองทัพเรือ", "ค่าสดดูที่ระบบต้นทาง"],
+    ["dmr", "สถานีกรมทรัพยากรธรณี", "ไฟล์ CSV ที่ต้นทาง"],
+  ];
+
+  // ---------------------------------------------------------------- map
+  const map = L.map("map", { zoomSnap: 0.25, scrollWheelZoom: false, attributionControl: true });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+  }).addTo(map);
+  map.fitBounds(BOUNDS, { padding: [10, 10] });
+  L.control.scale({ imperial: false }).addTo(map);
+
+  let DATA = null, STATIONS = [], BY = {}, markers = new Map(), ring = null, flyTimer = null, homeTimer = null, current = null, SEL = null;
+  const hasPos = st => st.lat != null && st.lon != null;
+  const srcShort = st => DATA.sources[st.src].short;
+
+  function home() {
+    current = null;
+    if (ring) { ring.remove(); ring = null; }
+    markers.forEach(m => m.setStyle({ radius: 6 }));
+    if (SEL && BY[SEL] && hasPos(BY[SEL])) { pin(BY[SEL], false); return; }
+    $("cap").innerHTML = `<b>ประเทศไทย</b> · ${STATIONS.length} สถานี`;
+    map.flyToBounds(BOUNDS, { padding: [10, 10], duration: reduce ? 0 : 0.9 });
+  }
+  function pin(st, fly) {
+    current = st.id;
+    markers.forEach((m, id) => m.setStyle({ radius: id === st.id ? 10 : 5 }));
+    if (ring) { ring.remove(); ring = null; }
+    if (hasPos(st)) {
+      ring = L.circleMarker([st.lat, st.lon], { radius: 10, color: css("--mark"), weight: 2, fill: false, className: "pulse", interactive: false }).addTo(map);
+      if (fly) map.flyTo([st.lat, st.lon], 10.5, { duration: reduce ? 0 : 1.1 }); else map.setView([st.lat, st.lon], 10.5, { animate: false });
+      $("cap").innerHTML = `<b>${esc(st.name)}</b> · ${st.lat.toFixed(4)} N, ${st.lon.toFixed(4)} E · ${esc(srcShort(st))}`;
+    } else {
+      $("cap").innerHTML = `<b>${esc(st.name)}</b> · ไม่มีพิกัดที่ใช้ได้ · ${esc(srcShort(st))}`;
+    }
+  }
+  function focus(st) {
+    clearTimeout(homeTimer);
+    if (current === st.id) return;
+    clearTimeout(flyTimer);
+    flyTimer = setTimeout(() => pin(st, true), 110);
+  }
+  function leave() {
+    clearTimeout(flyTimer);
+    clearTimeout(homeTimer);
+    homeTimer = setTimeout(home, 450);
+  }
+
+  // ---------------------------------------------------------------- Thaiwater live series (https, CORS-readable)
+  const twCache = new Map();
+  function twSeries(id, from, to) {
+    const key = `${id}|${from}|${to}`;
+    if (twCache.has(key)) return twCache.get(key);
+    const p = fetch(`${TW_API}?station_type=tele_waterlevel&station_id=${encodeURIComponent(id)}&start_date=${from}&end_date=${to}`)
+      .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(j => {
+        if (!j || j.result !== "OK" || !j.data || !Array.isArray(j.data.graph_data)) throw new Error("รูปแบบข้อมูลจากต้นทางเปลี่ยนไป");
+        return j.data.graph_data
+          .map(d => [parseLocal(d.datetime), d.value == null || !isFinite(+d.value) ? null : +d.value])
+          .filter(d => isFinite(d[0]));
+      });
+    twCache.set(key, p);
+    p.catch(() => twCache.delete(key));
+    return p;
+  }
+  const lastValid = pts => { for (let i = pts.length - 1; i >= 0; i--) if (pts[i][1] != null) return pts[i]; return null; };
+
+  // latest value for each live station, shown in the index
+  const LIVE = new Map();   // id -> {state:"wait"|"ok"|"none"|"err", t, v}
+  function liveText(st) {
+    const s = LIVE.get(st.id) || { state: "wait" };
+    if (s.state === "wait") return `<span class="q">กำลังดึงค่าล่าสุด…</span>`;
+    if (s.state === "err") return `<span class="q">ดึงค่าสดไม่ได้ในขณะนี้</span>`;
+    if (s.state === "none") return `<span class="q">ไม่มีค่าใน 2 วันล่าสุด</span>`;
+    const old = nowThai() - s.t > 3 * HOUR;
+    return `<span class="q${old ? " stale" : ""}"><b>${signed(s.v)}</b> m MSL (สสน. ระบุ) · ${old ? thDateTime(s.t) + " (ค่าล่าช้า)" : hm(s.t) + " น."}</span>`;
+  }
+  function loadLive() {
+    const to = iso(nowThai()), from = iso(nowThai() - DAY);
+    STATIONS.filter(s => s.src === "thaiwater").forEach(st => {
+      LIVE.set(st.id, { state: "wait" });
+      twSeries(st.tw_id, from, to).then(pts => {
+        const l = lastValid(pts);
+        LIVE.set(st.id, l ? { state: "ok", t: l[0], v: l[1] } : { state: "none" });
+      }).catch(() => LIVE.set(st.id, { state: "err" })).then(() => {
+        const el = document.querySelector(`a.stn[data-id="${CSS.escape(st.id)}"] .q`);
+        if (el) el.outerHTML = liveText(st);
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- index
+  let filter = "all";
+  function datumTag(st) { return st.datum ? `<span class="datum">${st.datum === "MSL" ? "m MSL (สสน. ระบุ)" : esc(st.datum)}</span>` : `<span class="datum unknown">ระดับอ้างอิง: ไม่ทราบ</span>`; }
+  function rowLine(st) {
+    if (st.src === "thaiwater") return liveText(st);
+    if (st.src === "uhslc") return `<span class="q">รายชั่วโมง ${st.first.slice(0, 4)}–${st.last.slice(0, 4)} · station zero</span>`;
+    if (st.src === "navy") return `<span class="q">${st.online ? "เชื่อมต่อปกติ" : "ขาดการเชื่อมต่อ"} ณ วันที่คัด · ระดับอ้างอิงไม่ทราบ</span>`;
+    return `<span class="q">ไฟล์ CSV ${st.years[0]}–${st.years[1]} · ระดับอ้างอิงไม่ทราบ</span>`;
+  }
+  function card(st) {
+    const a = document.createElement("a");
+    a.className = "stn"; a.href = "#s=" + encodeURIComponent(st.id); a.dataset.id = st.id;
+    if (st.id === SEL) a.setAttribute("aria-current", "true");
+    a.innerHTML = `<span class="nm">${esc(st.name)}</span>
+      <span class="ids">${st.name_en ? esc(st.name_en) + " · " : ""}จ.${esc(st.prov)}</span>
+      ${rowLine(st)}`;
+    a.addEventListener("click", () => { if (SEL === st.id) $("detail").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); });
+    a.addEventListener("mouseenter", () => focus(st));
+    a.addEventListener("focus", () => focus(st));
+    a.addEventListener("mouseleave", leave);
+    a.addEventListener("blur", leave);
+    return a;
+  }
+  function render() {
+    const q = $("q").value.trim().toLowerCase();
+    const list = STATIONS.filter(s => (filter === "all" || CLS[s.src] === filter) &&
+      (!q || [s.name, s.name_en, s.prov, s.code, s.amphoe, s.river, srcShort(s)].some(x => x && String(x).toLowerCase().includes(q))));
+    const g = $("grid"); g.innerHTML = "";
+    GROUPS.forEach(([src, title, sub]) => {
+      const part = list.filter(s => s.src === src);
+      if (!part.length) return;
+      const h = document.createElement("h2"); h.className = "grp";
+      h.innerHTML = `<i class="dot" style="background:var(${COLOR[CLS[src]]})"></i>${title} <small>${sub} · ${part.length} สถานี</small>`;
+      g.appendChild(h);
+      part.forEach(s => g.appendChild(card(s)));
+    });
+    if (!list.length) g.innerHTML = `<p class="empty">ไม่พบสถานีที่ตรงกับ “${esc(q)}” ลองค้นด้วยชื่อจังหวัด หรือเลือก “ทั้งหมด”</p>`;
+    $("count").textContent = `${list.length} จาก ${STATIONS.length} สถานี`;
+    const shown = new Set(list.map(s => s.id));
+    markers.forEach((m, id) => m.setStyle({ opacity: shown.has(id) ? 1 : 0.15, fillOpacity: shown.has(id) ? 0.95 : 0.12 }));
+  }
+  document.querySelectorAll("#filters .chip").forEach(b => b.addEventListener("click", () => {
+    filter = b.dataset.f; document.querySelectorAll("#filters .chip").forEach(x => x.setAttribute("aria-pressed", String(x === b))); render();
+  }));
+  $("q").addEventListener("input", render);
+
+  // ---------------------------------------------------------------- chart: one series, one datum, gaps left open
+  const el = (tag, attrs, parent, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  function timeTicks(t0, t1) {
+    const span = (t1 - t0) / DAY, out = [];
+    const d0 = Math.ceil(t0 / DAY) * DAY;
+    if (span <= 3.2) {
+      for (let t = Math.ceil(t0 / (6 * HOUR)) * 6 * HOUR; t <= t1; t += 6 * HOUR) { const h = new Date(t).getUTCHours(); out.push([t, h === 0 ? thDay(t).replace(/ \d{4}$/, "") : pad(h) + ":00", h === 0]); }
+    } else if (span <= 100) {
+      const step = span <= 16 ? 1 : span <= 45 ? 3 : 7;
+      for (let t = d0; t <= t1; t += step * DAY) out.push([t, thDay(t).replace(/ \d{4}$/, ""), true]);
+    } else {
+      const a = new Date(t0), yrs = span / 365.25, mStep = yrs <= 1.2 ? 1 : yrs <= 3 ? 3 : yrs <= 12 ? 12 : yrs <= 25 ? 24 : 60;
+      let y = a.getUTCFullYear(), m = a.getUTCMonth();
+      if (mStep >= 12) { y = Math.ceil((y + (m > 0 || a.getUTCDate() > 1 ? 1 : 0)) / (mStep / 12)) * (mStep / 12); m = 0; }
+      for (;; m += mStep) {
+        const t = Date.UTC(y, m, 1); if (t > t1) break; if (t < t0) continue;
+        const d = new Date(t);
+        out.push([t, mStep >= 12 ? String(d.getUTCFullYear() + 543) : `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCFullYear() + 543).slice(2)}`, true]);
+      }
+    }
+    return out;
+  }
+  // pts: [[tThaiMs, value|null], ...] sorted by time. o: {unit, fmt(v), when(t), zero:boolean, readout:element}
+  function lineChart(svg, pts, o) {
+    svg.innerHTML = ""; delete svg.dataset.fx;
+    const W = 1000, H = svg.viewBox.baseVal.height || 320, Lm = 62, Rm = 16, T = 26, B = H - 34;
+    let lo = Infinity, hi = -Infinity, n = 0;
+    for (const p of pts) if (p[1] != null) { n++; if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
+    if (!n) { el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", "font-size": 15, fill: "var(--muted)" }, svg, "ไม่มีค่าตรวจวัดในช่วงนี้"); if (o.readout) o.readout.textContent = ""; return; }
+    if (hi - lo < 1e-9) { hi += 0.05; lo -= 0.05; }
+    const raw = (hi - lo) / 5, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 5, 10].map(k => k * mag).find(s => s >= raw - 1e-12);
+    lo = Math.floor(lo / step + 1e-9) * step; hi = Math.ceil(hi / step - 1e-9) * step;
+    const t0 = pts[0][0], t1 = Math.max(pts[pts.length - 1][0], t0 + 1);
+    const X = t => Lm + (t - t0) / (t1 - t0) * (W - Lm - Rm), Y = v => B - (v - lo) / (hi - lo) * (B - T);
+    const dec = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
+    for (let v = lo; v <= hi + 1e-9; v += step) {
+      const zero = o.zero && Math.abs(v) < 1e-9;
+      el("line", { x1: Lm, x2: W - Rm, y1: Y(v), y2: Y(v), stroke: zero ? "var(--field)" : "var(--grid)" }, svg);
+      el("text", { x: Lm - 7, y: Y(v) + 4, "text-anchor": "end", "font-size": 13, fill: "var(--muted)", "font-family": "var(--font-num)" }, svg, (Math.abs(v) < 1e-9 ? 0 : v).toFixed(dec).replace("-", "−"));
+    }
+    el("text", { x: Lm, y: T - 9, "font-size": 13, fill: "var(--ink)", "font-weight": 600 }, svg, o.unit);
+    timeTicks(t0, t1).forEach(([t, label, major]) => {
+      el("line", { x1: X(t), x2: X(t), y1: T, y2: B, stroke: "var(--grid)", "stroke-dasharray": major ? "none" : "2 4" }, svg);
+      if (X(t) < W - Rm - 30) el("text", { x: X(t) + 3, y: B + 18, "font-size": 13, fill: "var(--muted)" }, svg, label);
+    });
+    el("line", { x1: Lm, x2: W - Rm, y1: B, y2: B, stroke: "var(--rule)" }, svg);
+    let d = "", pen = false;
+    for (const p of pts) { if (p[1] == null) { pen = false; continue; } d += (pen ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1); pen = true; }
+    el("path", { d, fill: "none", stroke: "var(--accent)", "stroke-width": 1.4, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+    if (o.dots) for (const p of pts) if (p[1] != null) el("circle", { cx: X(p[0]), cy: Y(p[1]), r: 1.6, fill: "var(--accent)" }, svg);
+    const cur = el("line", { x1: 0, x2: 0, y1: T, y2: B, stroke: "var(--ink)", opacity: 0 }, svg);
+    const dot = el("circle", { r: 4, fill: "var(--mark)", stroke: "var(--panel)", "stroke-width": 1.5, opacity: 0 }, svg);
+    const hit = el("rect", { x: Lm, y: T, width: W - Lm - Rm, height: B - T, fill: "transparent" }, svg);
+    const base = o.readout ? o.readout.textContent : "";
+    const move = ev => {
+      const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+      const x = pt.matrixTransform(svg.getScreenCTM().inverse()).x, t = t0 + (x - Lm) / (W - Lm - Rm) * (t1 - t0);
+      let a = 0, b = pts.length - 1;
+      while (b - a > 1) { const m = (a + b) >> 1; if (pts[m][0] < t) a = m; else b = m; }
+      let i = t - pts[a][0] < pts[b][0] - t ? a : b;
+      if (pts[i][1] == null) { for (let k = 1; k < 40; k++) { if (pts[i - k] && pts[i - k][1] != null) { i -= k; break; } if (pts[i + k] && pts[i + k][1] != null) { i += k; break; } } }
+      if (pts[i][1] == null) return;
+      cur.setAttribute("x1", X(pts[i][0])); cur.setAttribute("x2", X(pts[i][0])); cur.setAttribute("opacity", .5);
+      dot.setAttribute("cx", X(pts[i][0])); dot.setAttribute("cy", Y(pts[i][1])); dot.setAttribute("opacity", 1);
+      if (o.readout) o.readout.textContent = `${o.when(pts[i][0])} · ${o.fmt(pts[i][1])} ${o.unit}`;
+    };
+    hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move);
+    hit.addEventListener("pointerleave", () => { cur.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); if (o.readout) o.readout.textContent = base; });
+  }
+  function stats(pts) {
+    let n = 0, sum = 0, mx = null, mn = null;
+    for (const p of pts) if (p[1] != null) { n++; sum += p[1]; if (!mx || p[1] > mx[1]) mx = p; if (!mn || p[1] < mn[1]) mn = p; }
+    return { n, total: pts.length, mean: n ? sum / n : null, mx, mn, last: lastValid(pts) };
+  }
+  const fig = (label, value, small) => `<div class="fig"><span>${label}</span><b>${value}</b><small>${small || "&nbsp;"}</small></div>`;
+  function download(name, head, rows) {
+    const q = v => { const s = v == null ? "" : String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const csv = "﻿" + [head, ...rows].map(r => r.map(q).join(",")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  const stamp = t => `${iso(t)} ${hm(t)}`;
+
+  // ---------------------------------------------------------------- station sheet
+  let token = 0;
+  function factsHtml(rows) { return `<dl class="facts">${rows.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`; }
+  const posText = st => hasPos(st) ? `<span class="num">${st.lat.toFixed(5)} N, ${st.lon.toFixed(5)} E</span> (ตามที่ต้นทางให้)` : "ไม่มีพิกัดที่ใช้ได้";
+  const ext = (href, text, cls = "btn") => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener">${text}</a>`;
+
+  function select(id, scroll) {
+    const st = BY[id];
+    SEL = st ? id : null; token++;
+    document.querySelectorAll("a.stn").forEach(a => { if (a.dataset.id === SEL) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+    const box = $("detail");
+    if (!st) { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    const src = DATA.sources[st.src];
+    box.innerHTML = `<div class="d-head"><div><span class="tag">${TAGNAME[st.src]} · ${st.datum ? "datum: " + (st.datum === "MSL" ? "MSL as stated by HII, unverified" : esc(st.datum)) : "datum: unknown"}</span>
+      <h2>${esc(st.name)}${st.name_en ? ` <span>${esc(st.name_en)}</span>` : ""}</h2></div>
+      <button class="btn" type="button" id="d-back">↑ รายชื่อสถานี</button></div><div id="d-body"></div>`;
+    $("d-back").onclick = () => $("q").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    ({ thaiwater: sheetTw, uhslc: sheetUh, navy: sheetNavy, dmr: sheetDmr })[st.src](st, $("d-body"), src);
+    clearTimeout(homeTimer); pin(st, false);
+    if (scroll) box.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
+
+  // -- Thaiwater: live 10-minute series in m MSL
+  function sheetTw(st, body, src) {
+    const today = iso(nowThai());
+    body.innerHTML = `<div class="d-cols"><div class="d-text">
+        ${factsHtml([
+          ["แหล่งข้อมูล", `${esc(src.name)} หน่วยงานเจ้าของสถานี: ${esc(st.agency)}`],
+          ["รหัสสถานี", `<span class="num">${esc(st.code)}</span> (Thaiwater id ${st.tw_id})`],
+          ["ที่ตั้ง", `อ.${esc(st.amphoe)} จ.${esc(st.prov)}${st.river ? " · " + esc(st.river) : ""}`],
+          ["ตำแหน่ง", posText(st)],
+          ["ระดับอ้างอิง", `<span class="datum">m MSL</span> ระดับน้ำทะเลปานกลาง ตามที่ สสน. ระบุ ยังไม่ได้ยืนยันการโยงระดับของสถานีนี้`],
+          st.ground_msl != null && ["ระดับพื้นที่ต้นทางระบุ", `<span class="num">${signed(st.ground_msl)}</span> m MSL (สสน. ระบุ)`],
+          st.bank_msl != null && ["ระดับตลิ่งต่ำสุด", `<span class="num">${signed(st.bank_msl)}</span> m MSL (สสน. ระบุ)`],
+          ["ที่ตรวจเมื่อคัดสถานี", `${thDate(st.check.from)} ถึง ${thDate(st.check.to)} ค่าอยู่ระหว่าง <span class="num">${signed(st.check.min)}</span> ถึง <span class="num">${signed(st.check.max)}</span> m MSL (สสน. ระบุ)`],
+        ])}
+        ${st.note ? `<p class="notice">${esc(st.note)}</p>` : ""}
+        <p class="hint">สถานีโทรมาตรเฝ้าระวังน้ำ ไม่ใช่สถานีวัดน้ำทะเลมาตรฐาน ระดับน้ำมีผลของน้ำจากแม่น้ำรวมอยู่ เป็นค่าดิบที่ยังไม่ผ่านการตรวจคุณภาพ ค่าสูงสุดและต่ำสุดในช่วงเป็นค่าที่อ่านได้โดยไม่ได้ตัดค่าผิดปกติออก และค่า m MSL ของต่างสถานีไม่ควรนำมาเทียบกันโดยตรง</p>
+      </div><div class="d-text">
+        <div class="actions range">
+          <label>ตั้งแต่ <input type="date" id="d-from" max="${today}"></label>
+          <label>ถึง <input type="date" id="d-to" max="${today}"></label>
+          <button class="btn primary" type="button" id="d-go">แสดง</button>
+        </div>
+        <div class="actions">
+          <div class="chips" role="group" aria-label="ช่วงเวลาล่าสุด">
+            ${[1, 3, 7, 31].map(n => `<button class="chip" type="button" data-days="${n}">${n} วัน</button>`).join("")}
+          </div>
+          <button class="btn" type="button" id="d-csv" disabled>ดาวน์โหลด CSV</button>
+          ${ext(src.url, "เปิดที่ Thaiwater")}
+        </div>
+        <p class="hint" id="d-msg">เลือกได้ครั้งละไม่เกิน ${TW_MAX_DAYS} วัน</p>
+      </div></div>
+      <div class="figs" id="d-figs"></div>
+      <div class="chart-box scroll-cue"><svg id="d-ch" viewBox="0 0 1000 320" role="img" aria-label="กราฟระดับน้ำ หน่วยเมตรจากระดับน้ำทะเลปานกลาง"></svg></div>
+      <p class="readout num" id="d-read"></p>`;
+    let shown = null;
+    const show = (from, to) => {
+      const my = ++token, msg = $("d-msg");
+      $("d-from").value = from; $("d-to").value = to;
+      const span = (Date.parse(to) - Date.parse(from)) / DAY;
+      if (!(span >= 0)) { msg.className = "err"; msg.textContent = "วันที่เริ่มต้องไม่หลังวันที่สิ้นสุด"; return; }
+      if (span >= TW_MAX_DAYS) { msg.className = "err"; msg.textContent = `ช่วงยาวเกิน ${TW_MAX_DAYS} วัน เลือกช่วงให้สั้นลง`; return; }
+      msg.className = "hint"; msg.textContent = "กำลังดึงข้อมูลจาก Thaiwater…";
+      $("d-csv").disabled = true;
+      twSeries(st.tw_id, from, to).then(pts => {
+        if (my !== token) return;
+        // the feed pads the last day with empty future slots; drop them
+        const now = nowThai(); pts = pts.filter(p => p[0] <= now);
+        shown = { pts, from, to };
+        const s = stats(pts);
+        $("d-figs").innerHTML = s.n ? [
+          fig("ค่าล่าสุดในช่วง", signed(s.last[1]), thDateTime(s.last[0])),
+          fig("สูงสุดในช่วง", signed(s.mx[1]), thDateTime(s.mx[0])),
+          fig("ต่ำสุดในช่วง", signed(s.mn[1]), thDateTime(s.mn[0])),
+          fig("จำนวนค่า", s.n.toLocaleString(), `ขาด ${(s.total - s.n).toLocaleString()} จาก ${s.total.toLocaleString()} ช่วงเวลา`),
+        ].join("") : "";
+        const rd = $("d-read");
+        rd.textContent = s.n ? `ระดับน้ำ ม. MSL (ตามที่ สสน. ระบุ ยังไม่ได้ยืนยัน) · ${thDate(from)} ถึง ${thDate(to)} · ชี้ที่กราฟเพื่ออ่านค่า` : "";
+        lineChart($("d-ch"), pts, { unit: "m MSL (สสน. ระบุ)", zero: true, fmt: v => signed(v), when: thDateTime, readout: rd });
+        msg.textContent = s.n ? `ดึงจาก Thaiwater เมื่อ ${thDateTime(nowThai())} · เลือกได้ครั้งละไม่เกิน ${TW_MAX_DAYS} วัน` : "ต้นทางไม่มีค่าตรวจวัดในช่วงนี้";
+        $("d-csv").disabled = !s.n;
+        if (window.FX) FX.enter($("d-body"));
+      }).catch(e => {
+        if (my !== token) return;
+        $("d-figs").innerHTML = ""; $("d-ch").innerHTML = ""; $("d-read").textContent = "";
+        msg.className = "notice";
+        msg.innerHTML = `ดึงข้อมูลจาก Thaiwater ไม่สำเร็จ (${esc(e.message || e)}) อาจเป็นเพราะเครือข่าย หรือเซิร์ฟเวอร์ต้นทางไม่ตอบหรือไม่อนุญาตให้หน้านี้อ่าน ลองกด “แสดง” อีกครั้ง หรือ <a href="${esc(src.url)}" target="_blank" rel="noopener">เปิดดูที่ Thaiwater</a>`;
+      });
+    };
+    $("d-go").onclick = () => show($("d-from").value, $("d-to").value);
+    body.querySelectorAll(".chip[data-days]").forEach(b => b.onclick = () => show(iso(nowThai() - (b.dataset.days - 1) * DAY), iso(nowThai())));
+    $("d-csv").onclick = () => {
+      if (!shown) return;
+      download(`thaiwater_${st.code}_${shown.from}_${shown.to}_mMSL-as-stated.csv`,
+        ["station_code", "station_name", "datetime_ICT_UTC+7", "water_level_m_MSL_as_stated_by_HII", "source"],
+        shown.pts.map(p => [st.code, st.name, stamp(p[0]), p[1] == null ? "" : p[1], "Thaiwater (HII) api-v3.thaiwater.net"]));
+    };
+    show(iso(nowThai() - 6 * DAY), today);
+  }
+
+  // -- UHSLC: hourly snapshot above station zero
+  let UH = null;
+  const loadUh = () => UH || (UH = fetch("data/tide-uhslc.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).catch(e => { UH = null; throw e; }));
+  function sheetUh(st, body, src) {
+    const my = token, id = st.uhslc_id;
+    const erddap = "https://uhslc.soest.hawaii.edu/erddap/tabledap/global_hourly_fast";
+    body.innerHTML = `<div class="d-cols"><div class="d-text">
+        ${factsHtml([
+          ["แหล่งข้อมูล", esc(src.name)],
+          ["รหัสสถานี", `<span class="num">UH ${id}</span>${st.gloss_id ? ` · <span class="num">GLOSS ${st.gloss_id}</span>` : ""}`],
+          ["ที่ตั้ง", `จ.${esc(st.prov)}`],
+          ["ตำแหน่ง", posText(st)],
+          ["ระดับอ้างอิง", `<span class="datum">station zero</span> ศูนย์ของสถานี ไม่ใช่ MSL`],
+          ["ช่วงบันทึก", `${thDate(st.first)} ถึง ${thDate(st.last)} · ${st.n_hours.toLocaleString()} ชั่วโมงที่มีค่า`],
+          ["ระดับคุณภาพ", st.rq_until ? `Research Quality ถึง ${thDate(st.rq_until)} หลังจากนั้นเป็น Fast Delivery (ตรวจคุณภาพขั้นต้น)` : "ต้นทางไม่ระบุวันที่ของ Research Quality"],
+          ["สำเนาเมื่อ", thDate(DATA.checked)],
+        ])}
+        ${st.note ? `<p class="notice">${esc(st.note)}</p>` : ""}
+        <p class="hint">บันทึกสิ้นสุดวันที่ ${thDate(st.last)} ไม่ใช่ค่าปัจจุบัน หน้านี้เก็บสำเนารายชั่วโมงเฉพาะช่วงท้ายของบันทึก และค่าเฉลี่ยรายเดือนตลอดบันทึก บันทึกรายชั่วโมงเต็มให้ดาวน์โหลดจาก UHSLC</p>
+      </div><div class="d-text">
+        <div class="actions range">
+          <label>ตั้งแต่ <input type="date" id="d-from"></label>
+          <label>ถึง <input type="date" id="d-to"></label>
+          <button class="btn primary" type="button" id="d-go">แสดง</button>
+        </div>
+        <div class="actions">
+          <button class="btn" type="button" id="d-csv" disabled>CSV รายชั่วโมง (สำเนา)</button>
+          <button class="btn" type="button" id="d-csvm" disabled>CSV เฉลี่ยรายเดือน</button>
+        </div>
+        <div class="actions">
+          ${ext(`${erddap}.csv?time,sea_level&uhslc_id=${id}`, "บันทึกเต็มจาก UHSLC (CSV)")}
+          ${ext(`https://uhslc.soest.hawaii.edu/stations/?stn=${id}`, "หน้าสถานีที่ UHSLC")}
+        </div>
+        <p class="hint" id="d-msg">กำลังโหลดสำเนาข้อมูล…</p>
+      </div></div>
+      <div class="figs" id="d-figs"></div>
+      <h3>รายชั่วโมง <span class="datum">m เหนือ station zero</span></h3>
+      <div class="chart-box scroll-cue"><svg id="d-ch" viewBox="0 0 1000 320" role="img" aria-label="กราฟระดับน้ำรายชั่วโมง หน่วยเมตรเหนือศูนย์ของสถานี"></svg></div>
+      <p class="readout num" id="d-read"></p>
+      <h3>ค่าเฉลี่ยรายเดือนตลอดบันทึก <span class="datum">m เหนือ station zero</span></h3>
+      <div class="chart-box scroll-cue"><svg id="d-chm" viewBox="0 0 1000 260" role="img" aria-label="กราฟระดับน้ำเฉลี่ยรายเดือน หน่วยเมตรเหนือศูนย์ของสถานี"></svg></div>
+      <p class="readout num" id="d-readm"></p>
+      <p class="hint">ค่าเฉลี่ยรายเดือนคำนวณในหน้านี้จากค่ารายชั่วโมงของ UHSLC ตามเดือนในเวลา UTC เดือนที่มีค่าน้อยกว่าร้อยละ 80 ของชั่วโมงเว้นว่างไว้ ระดับศูนย์ของสถานีอาจเปลี่ยนได้ในช่วง Fast Delivery ควรตรวจกับหน้าสถานีของ UHSLC ก่อนใช้วิเคราะห์แนวโน้ม</p>`;
+    loadUh().then(d => {
+      if (my !== token) return;
+      const s = d.series[id], t0 = Date.parse(s.hourly.start_utc.replace("Z", ":00Z")) + ICT;
+      const hourly = s.hourly.mm.map((v, i) => [t0 + i * HOUR, v == null ? null : v / 1000]);
+      const [my0, mm0] = s.monthly.start.split("-").map(Number);
+      const monthly = s.monthly.mm.map((v, i) => [Date.UTC(my0, mm0 - 1 + i, 15), v == null ? null : v / 1000]);
+      const first = iso(hourly[0][0]), last = iso(hourly[hourly.length - 1][0]);
+      const from = $("d-from"), to = $("d-to"), msg = $("d-msg");
+      from.min = to.min = first; from.max = to.max = last;
+      const show = (a, b) => {
+        from.value = a; to.value = b;
+        const ta = Date.parse(a + "T00:00:00Z"), tb = Date.parse(b + "T00:00:00Z") + DAY;
+        if (!(tb > ta)) { msg.className = "err"; msg.textContent = "วันที่เริ่มต้องไม่หลังวันที่สิ้นสุด"; return; }
+        const pts = hourly.filter(p => p[0] >= ta && p[0] < tb);
+        msg.className = "hint"; msg.textContent = `สำเนารายชั่วโมงมีตั้งแต่ ${thDate(first)} ถึง ${thDate(last)} เวลาไทย`;
+        if (!pts.length) { msg.className = "err"; msg.textContent = `ช่วงที่เลือกอยู่นอกสำเนา เลือกระหว่าง ${thDate(first)} ถึง ${thDate(last)}`; return; }
+        const st2 = stats(pts);
+        $("d-figs").innerHTML = st2.n ? [
+          fig("สูงสุดในช่วง", plain(st2.mx[1]), thDateTime(st2.mx[0])),
+          fig("ต่ำสุดในช่วง", plain(st2.mn[1]), thDateTime(st2.mn[0])),
+          fig("เฉลี่ยในช่วง", plain(st2.mean), "m เหนือ station zero"),
+          fig("จำนวนค่า", st2.n.toLocaleString(), `ขาด ${(st2.total - st2.n).toLocaleString()} จาก ${st2.total.toLocaleString()} ชั่วโมง`),
+        ].join("") : "";
+        const rd = $("d-read");
+        rd.textContent = `m เหนือ station zero · ${thDate(a)} ถึง ${thDate(b)} · ชี้ที่กราฟเพื่ออ่านค่า`;
+        lineChart($("d-ch"), pts, { unit: "m เหนือ station zero", fmt: v => plain(v), when: thDateTime, readout: rd });
+        if (window.FX) FX.enter($("d-ch").parentNode);
+      };
+      $("d-go").onclick = () => show(from.value, to.value);
+      // default: the last 30 days that hold data
+      const lv = lastValid(hourly);
+      show(iso(Math.max(hourly[0][0], lv[0] - 29 * DAY)), iso(lv[0]));
+      const rm = $("d-readm");
+      rm.textContent = `m เหนือ station zero · ${monthly.filter(p => p[1] != null).length} เดือนที่มีค่า จาก ${monthly.length} เดือน`;
+      const monthName = t => { const x = new Date(t); return `${MONTHS[x.getUTCMonth()]} ${x.getUTCFullYear() + 543}`; };
+      lineChart($("d-chm"), monthly, { unit: "m เหนือ station zero", fmt: v => plain(v), when: monthName, readout: rm, dots: monthly.length < 40 });
+      if (window.FX) FX.enter($("d-chm").parentNode);
+      $("d-csv").disabled = $("d-csvm").disabled = false;
+      $("d-csv").onclick = () => download(`uhslc_${id}_hourly_${first}_${last}_station-zero.csv`,
+        ["uhslc_id", "station_name", "datetime_UTC", "datetime_ICT_UTC+7", "sea_level_mm_above_station_zero", "source"],
+        hourly.map(p => [id, st.name_en, stamp(p[0] - ICT), stamp(p[0]), p[1] == null ? "" : Math.round(p[1] * 1000), `UHSLC global_hourly_fast, copied ${DATA.checked}`]));
+      $("d-csvm").onclick = () => download(`uhslc_${id}_monthly-mean_station-zero.csv`,
+        ["uhslc_id", "station_name", "month_UTC", "mean_sea_level_mm_above_station_zero", "note"],
+        monthly.map(p => [id, st.name_en, iso(p[0]).slice(0, 7), p[1] == null ? "" : Math.round(p[1] * 1000), "mean of UHSLC hourly values; blank when under 80% of hours present"]));
+    }).catch(e => {
+      if (my !== token) return;
+      const msg = $("d-msg"); msg.className = "notice"; msg.textContent = `โหลดสำเนาข้อมูลไม่สำเร็จ (${e.message || e}) ลองรีเฟรชหน้านี้ หรือดาวน์โหลดจาก UHSLC โดยตรง`;
+    });
+  }
+
+  // -- Navy: position only, live value at the source
+  function sheetNavy(st, body, src) {
+    body.innerHTML = `<div class="d-cols"><div class="d-text">
+        ${factsHtml([
+          ["แหล่งข้อมูล", esc(src.name)],
+          ["ที่ตั้ง", `จ.${esc(st.prov)}`],
+          ["ตำแหน่ง", posText(st)],
+          ["ชนิดหัววัดระดับน้ำ", st.sensors.length ? esc(st.sensors.join(", ")) : "ต้นทางไม่ระบุ"],
+          ["สถานะ ณ วันที่คัด", `${st.online ? "เชื่อมต่อปกติ" : "ขาดการเชื่อมต่อ"} (${thDate(DATA.checked)})`],
+          ["ระดับอ้างอิง", `<span class="datum unknown">ไม่ทราบ</span> ระบบต้นทางแสดงค่าเป็นเมตรโดยไม่ระบุระดับอ้างอิง`],
+        ])}
+        ${st.note ? `<p class="notice">${esc(st.note)}</p>` : ""}
+      </div><div class="d-text">
+        <p>หน้านี้แสดงเฉพาะชื่อและตำแหน่งของสถานี ไม่แสดงค่าระดับน้ำ เพราะระบบของกรมอุทกศาสตร์ให้บริการผ่าน http และไม่เปิดให้เว็บอื่นอ่าน และข้อมูลเป็นลิขสิทธิ์ของกองทัพเรือ ค่าล่าสุดให้เปิดดูที่ระบบต้นทาง</p>
+        <div class="actions">
+          ${ext(src.url, "เปิดระบบสถานีวัดระดับน้ำ (ค่าสด)", "btn primary")}
+          ${ext("https://hydro.navy.mi.th/", "เว็บไซต์กรมอุทกศาสตร์")}
+        </div>
+        <p class="hint">ลิงก์ระบบสถานีเป็น http (ไม่เข้ารหัส) เบราว์เซอร์อาจแจ้งเตือนก่อนเปิด ก่อนนำค่าไปใช้ให้สอบถามระดับอ้างอิงของสถานีจากกรมอุทกศาสตร์</p>
+      </div></div>`;
+  }
+
+  // -- DMR: position and the catalogue's CSV link
+  function sheetDmr(st, body, src) {
+    body.innerHTML = `<div class="d-cols"><div class="d-text">
+        ${factsHtml([
+          ["แหล่งข้อมูล", esc(src.name)],
+          ["รหัสสถานี", `<span class="num">${st.dmr_id}</span>`],
+          ["ตำแหน่ง", posText(st)],
+          ["ไฟล์ข้อมูล", `CSV ชื่อไฟล์ระบุปี ${st.years[0]} ถึง ${st.years[1]}`],
+          ["ระดับอ้างอิง", `<span class="datum unknown">ไม่ทราบ</span> ไฟล์และพจนานุกรมข้อมูลของต้นทางไม่ระบุ`],
+          ["สิทธิ์การใช้", esc(src.licence) + " ตามที่หน้าชุดข้อมูลระบุ"],
+          ["สำเนาตำแหน่งเมื่อ", thDate(DATA.checked)],
+        ])}
+        ${st.note ? `<p class="notice">${esc(st.note)}</p>` : ""}
+      </div><div class="d-text">
+        <p>หน้านี้แสดงเฉพาะตำแหน่งและลิงก์ไฟล์ของสถานี ไม่คัดค่าระดับน้ำมาแสดง ไฟล์ที่เปิดตรวจเมื่อ 2 ธ.ค. 2569 (สถานีระนองและภูเก็ต) เป็นค่าทุก 10 นาที เวลาในไฟล์เป็นเวลาประเทศไทย วันที่เรียงแบบ วัน/เดือน/ปี แม้พจนานุกรมข้อมูลของต้นทางระบุว่า เดือน/วัน/ปี ไฟล์และพจนานุกรมข้อมูลไม่ระบุระดับอ้างอิง ที่สถานีภูเก็ตค่าเฉลี่ยของบันทึกอยู่ที่ประมาณ −0.20 ม. ศูนย์ของไฟล์จึงไม่ใช่ระดับน้ำทะเลปานกลาง ไฟล์สถานีระนองมีค่าตั้งแต่ 1 ม.ค. 2557 ถึง 31 ธ.ค. 2567 และมีค่าที่ใช้ได้ร้อยละ 63 ของช่วงเวลา ไฟล์ของสถานีอื่นยังไม่ได้เปิดตรวจ</p>
+        <div class="actions">
+          ${ext(st.csv, "ไฟล์ CSV ของสถานี (ต้นทาง)", "btn primary")}
+          ${ext(src.url, "หน้าชุดข้อมูล")}
+        </div>
+        <p class="hint">เป็นบันทึกย้อนหลัง ไม่ใช่ค่าปัจจุบัน ถ้าลิงก์ไม่ตอบให้ลองใหม่ภายหลัง</p>
+      </div></div>`;
+  }
+
+  // ---------------------------------------------------------------- start
+  const fromHash = () => { const m = /(?:^#|&)s=([^&]+)/.exec(location.hash); return m ? decodeURIComponent(m[1]) : null; };
+  window.addEventListener("hashchange", () => select(fromHash(), true));
+
+  fetch("data/tide-stations.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+    DATA = d;
+    const order = GROUPS.map(g => g[0]);
+    STATIONS = d.stations.slice().sort((a, b) => order.indexOf(a.src) - order.indexOf(b.src) || (b.lat == null ? -99 : b.lat) - (a.lat == null ? -99 : a.lat));
+    STATIONS.forEach(s => BY[s.id] = s);
+    $("tag-date").textContent = d.checked;
+    document.querySelectorAll(".checked").forEach(e => e.textContent = thDate(d.checked));
+    ["thaiwater:n-tw", "navy:n-navy", "dmr:n-dmr"].forEach(x => { const [s, c] = x.split(":"); document.querySelectorAll("." + c).forEach(e => e.textContent = STATIONS.filter(t => t.src === s).length); });
+    $("cap-n").textContent = STATIONS.length;
+    // link-only marks first so that live and snapshot marks sit on top where stations share a site
+    STATIONS.slice().reverse().filter(hasPos).forEach(st => {
+      const m = L.circleMarker([st.lat, st.lon], { radius: 6, color: "#ffffff", weight: 1.5, fillColor: css(COLOR[CLS[st.src]]), fillOpacity: 0.95 })
+        .addTo(map).bindTooltip(`${st.name} · ${srcShort(st)}`, { className: "stn-tip", direction: "top", offset: [0, -6] });
+      const row = () => document.querySelector(`a.stn[data-id="${CSS.escape(st.id)}"]`);
+      m.on("mouseover", () => { const e = row(); if (e) e.classList.add("hot"); });
+      m.on("mouseout", () => { const e = row(); if (e) e.classList.remove("hot"); });
+      m.on("click", () => { if (SEL === st.id) select(st.id, true); else location.hash = "s=" + encodeURIComponent(st.id); });
+      markers.set(st.id, m);
+    });
+    loadLive();
+    render();
+    const h = fromHash(); if (h) select(h, true);
+  }).catch(() => { $("grid").innerHTML = '<p class="empty err" role="alert">โหลดรายชื่อสถานีไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง</p>'; });
+})();
+</script>
+</body>
+</html>

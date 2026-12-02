@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="แผนที่ความลึกทะเลอ่าวไทยและทะเลอันดามันจากกริดโลก ETOPO 2022 แตะเพื่ออ่านความลึก ลากเส้นเพื่อดูหน้าตัดความลึก ดาวน์โหลด CSV ใช้สำหรับวางแผนเบื้องต้น ไม่ใช้เดินเรือหรือออกแบบ">
+<title>ระดับความลึกทะเล</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+/* Layout: depth map on the left (sticky on wide screens) with its tool strip; readout, profile and sources on the right.
+   The depth layers sit in their own Leaflet pane, so the grey filter that site.css puts on the base tiles does not touch them. */
+.wrap { max-width: 1320px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.side { display: grid; gap: 20px; min-width: 0; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* map inside a chart neatline (double border) */
+.map-box {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); margin: 4px;
+  background: var(--panel); border: 1px solid var(--rule); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--rule);
+}
+.map-inner { position: relative; }
+#map { height: calc(100vh - 150px); max-height: 820px; min-height: 420px; z-index: 0; cursor: crosshair; }
+@media (max-width: 900px) { .map-box { position: relative; top: 0; } #map { height: 62vh; min-height: 360px; } }
+.map-caption {
+  position: absolute; left: 66px; top: 10px; z-index: 500; max-width: calc(100% - 80px);
+  background: var(--panel); border: 1px solid var(--rule); padding: 5px 12px; font-size: .86rem; pointer-events: none;
+}
+.map-caption b { font-weight: 600; }
+.legend {
+  position: absolute; right: 10px; bottom: 26px; z-index: 500; background: var(--panel); border: 1px solid var(--rule);
+  padding: 8px 12px; font-size: .8rem; display: grid; gap: 2px;
+}
+.legend b { font-weight: 600; }
+.legend span { display: flex; align-items: center; gap: 7px; font-family: var(--font-num); }
+.legend i { width: 18px; height: 11px; display: inline-block; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.legend i.tid { background: #000; }
+@media (max-width: 560px) {
+  .map-caption { left: 10px; top: auto; bottom: 30px; max-width: calc(100% - 20px); }
+  .legend { position: static; border: 0; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .legend b { flex-basis: 100%; }
+}
+
+/* tool strip above the map */
+.tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px; border-bottom: 1px solid var(--rule); }
+.tools .line-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.tools .btn { padding: 6px 12px; }
+.layer-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.layer-row > .chip { border-left-width: 1px; }
+
+/* point readout */
+.read { display: grid; gap: 2px; }
+.read .big { font: 500 2.3rem/1.2 var(--font-num); font-variant-numeric: tabular-nums; }
+.read .big small { font-size: 1rem; color: var(--muted); font-weight: 400; }
+.read .what { font-weight: 600; }
+.goto { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.goto input { flex: 1 1 200px; min-width: 0; background: var(--panel); }
+.tbl-box { overflow-x: auto; max-height: 260px; overflow-y: auto; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.row-actions > h2, .row-actions > h3 { margin-right: auto; }
+
+/* profile chart: drawn at the box's own pixel width, so the labels keep their size on a phone */
+.chart-box { min-width: 0; }
+.chart-box svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.chart-read { font: 500 .88rem/1.5 var(--font-num); min-height: 1.5em; color: var(--ink); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0 18px; margin: 0; }
+.stats div { border-top: 1px solid var(--line); padding: 6px 0; }
+.stats dt { color: var(--muted); font-size: .82rem; }
+.stats dd { margin: 0; font: 500 1.05rem/1.4 var(--font-num); font-variant-numeric: tabular-nums; }
+
+.limits { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: .93rem; }
+.limits li { max-width: 78ch; }
+.src { display: grid; gap: 12px; font-size: .9rem; }
+.src h3 { font-size: .95rem; }
+.src p { max-width: 86ch; color: var(--muted); overflow-wrap: anywhere; }
+.src p b { color: var(--ink); font-weight: 600; }
+
+/* map marks */
+.leaflet-tooltip.dep-tip { font: 600 .82rem var(--font-num); padding: 2px 8px; border-radius: 0; border: 1px solid #13232a; box-shadow: none; color: #13232a; background: #fdfcf8; }
+.leaflet-tooltip.dep-tip::before { display: none; }
+.vtx { background: #a01a58; color: #fff; font: 600 11px/18px var(--font-num); text-align: center; border: 1px solid #fff; box-shadow: 0 0 0 1px #13232a; }
+</style>
+<link rel="stylesheet" href="fx.css">
+<script src="fx.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <nav class="site" aria-label="เมนูเว็บไซต์">
+    <span class="brand">เครื่องมืองานวิศวกรรม</span>
+    <a href="./">หน้าแรก</a>
+    <a href="coordinate.html">แปลงพิกัด</a>
+    <a href="wind.html">สถานีลม</a>
+    <a href="tide.html">ระดับน้ำทะเล</a>
+    <a href="benchmark.html">หมุดระดับ</a>
+    <a href="bathy.html" aria-current="page">ความลึกทะเล</a>
+    <a href="boq.html">BOQ</a>
+  </nav>
+
+  <header class="page">
+    <span class="tag">ETOPO 2022 · 15 arc-second grid · zero = EGM2008 geoid ≈ MSL · <b>not for navigation</b></span>
+    <h1>ระดับความลึกทะเล</h1>
+    <p class="sub">ความลึกของอ่าวไทยและทะเลอันดามันจากกริดโลกความละเอียดประมาณ 460 เมตร แตะแผนที่เพื่ออ่านความลึก หรือลากเส้นเพื่อดูหน้าตัดความลึกตามระยะทางและดาวน์โหลดเป็น CSV ใช้สำหรับวางแผนเบื้องต้นเท่านั้น</p>
+  </header>
+
+  <details class="notice" open><summary><b>ห้ามใช้เดินเรือ และห้ามใช้เป็นค่าออกแบบ</b></summary><p>ค่าในหน้านี้มาจากกริดโลกที่พื้นที่ส่วนใหญ่ของอ่าวไทยได้จากการประมาณค่า ไม่ได้มาจากการหยั่งน้ำจริง ห้ามใช้คำนวณระยะใต้ท้องเรือ (under-keel clearance) ปริมาณขุดลอก ระดับพื้นทะเลสำหรับความยาวเสาเข็ม หรือความลึกหน้าท่า งานเดินเรือและงานออกแบบต้องใช้แผนที่เดินเรือของ<a href="https://www.hydro.navy.mi.th/" target="_blank" rel="noopener">กรมอุทกศาสตร์ กองทัพเรือ</a> หรือผลสำรวจหยั่งน้ำของพื้นที่นั้น</p></details>
+  <script>/* phones: fold the caution to its first line so the tool is on the first screen; the full text is one tap away */
+(() => { const d = document.querySelector("details.notice"); if (d && matchMedia("(max-width: 640px)").matches) d.open = false; })();</script>
+
+  <div class="layout">
+  <div class="map-box">
+    <div class="tools">
+      <div class="chips" role="group" aria-label="เครื่องมือบนแผนที่">
+        <button class="chip" type="button" id="m-point" aria-pressed="true">อ่านค่าจุด</button>
+        <button class="chip" type="button" id="m-line" aria-pressed="false">ลากเส้นหน้าตัด</button>
+      </div>
+      <div class="line-acts" id="line-acts" hidden>
+        <button class="btn" type="button" id="undo" disabled>ลบจุดล่าสุด</button>
+        <button class="btn" type="button" id="clear" disabled>ล้างเส้น</button>
+        <button class="btn primary" type="button" id="run" disabled>สร้างหน้าตัด</button>
+      </div>
+    </div>
+    <div class="map-inner">
+      <div id="map" role="application" aria-label="แผนที่ความลึกทะเล แตะเพื่ออ่านความลึก หรือใช้ช่องพิกัดด้านข้าง"></div>
+      <div class="map-caption" id="cap" aria-live="polite">แตะแผนที่เพื่ออ่านความลึก</div>
+    </div>
+    <div class="legend" id="legend" aria-hidden="true"></div>
+  </div>
+
+  <div class="side">
+    <section class="panel" aria-labelledby="h-point">
+      <h2 id="h-point">ความลึกที่จุด</h2>
+      <div class="read" id="read" aria-live="polite"><p class="empty">ยังไม่ได้เลือกจุด แตะบนแผนที่ หรือพิมพ์พิกัดด้านล่าง</p></div>
+      <form class="goto" id="goto">
+        <input id="ll" inputmode="text" autocomplete="off" placeholder="ละติจูด, ลองจิจูด เช่น 10.0, 101.0" aria-label="ละติจูด, ลองจิจูด (องศาทศนิยม WGS84)">
+        <button class="btn" type="submit">อ่านค่า</button>
+      </form>
+      <p class="err" id="ll-err" role="alert" hidden></p>
+      <div id="pts-box" hidden>
+        <div class="row-actions"><h3>จุดที่อ่านแล้ว</h3>
+          <button class="btn" type="button" id="pts-clear">ล้าง</button>
+          <button class="btn" type="button" id="pts-csv">CSV จุด</button></div>
+        <div class="tbl-box"><table><thead><tr><th>#</th><th>Lat</th><th>Lon</th><th>ระดับ (m)</th><th>ความลึก (m)</th></tr></thead><tbody id="pts"></tbody></table></div>
+      </div>
+    </section>
+
+    <section class="panel" id="prof-panel" aria-labelledby="h-prof">
+      <div class="row-actions"><h2 id="h-prof">หน้าตัดความลึก</h2>
+        <button class="btn" type="button" id="prof-csv" disabled>ดาวน์โหลด CSV</button></div>
+      <div id="prof" aria-live="polite"><p class="empty">เลือก “ลากเส้นหน้าตัด” เหนือแผนที่ แตะแผนที่ทีละจุดตามแนวที่ต้องการ (2 จุดขึ้นไป) แล้วกด “สร้างหน้าตัด”</p></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-layer">
+      <h2 id="h-layer">ชั้นข้อมูลบนแผนที่</h2>
+      <div class="layer-row">
+        <div class="chips" role="group" aria-label="ชั้นความลึก">
+          <button class="chip" type="button" data-layer="class" aria-pressed="true">ช่วงความลึก</button>
+          <button class="chip" type="button" data-layer="none" aria-pressed="false">ไม่แสดง</button>
+        </div>
+        <button class="chip" type="button" id="tid" aria-pressed="false">เซลล์ที่มีการวัดจริง</button>
+      </div>
+      <p class="hint" id="layer-hint"></p>
+    </section>
+  </div>
+  </div>
+
+  <section class="panel" aria-labelledby="h-lim">
+    <h2 id="h-lim">ค่านี้คืออะไร และเชื่อได้แค่ไหน</h2>
+    <ul class="limits">
+      <li><b>ศูนย์ของความลึก</b> คือผิวจีออยด์ EGM2008 ซึ่งถือโดยประมาณว่าเป็นระดับน้ำทะเลปานกลาง (MSL) ไม่ใช่ระดับอ้างอิงความลึกของแผนที่เดินเรือ (chart datum ซึ่งแผนที่เดินเรือไทยใช้ระดับน้ำลงต่ำสุด) และไม่ใช่ รทก. ของไทย ระดับน้ำลงต่ำสุดอยู่ต่ำกว่า MSL ในหลักเมตรและต่างกันไปตามสถานีวัดระดับน้ำ โดยหลักการความลึกบนแผนที่เดินเรือจึงน้อยกว่าความลึกจาก MSL แต่ศูนย์ของกริดเป็นค่าโดยนัยเท่านั้น GEBCO ระบุว่าข้อมูลน้ำตื้นบางส่วนอ้างอิงระดับอื่นที่ไม่ใช่ MSL และถูกนำมารวมโดยไม่ได้แปลง และความคลาดเคลื่อนของกริดเองใหญ่กว่าผลต่างของระดับอ้างอิง จึงห้ามนำค่าในหน้านี้ไปบวกลบเพื่อแปลงเป็นความลึกจากระดับน้ำลงต่ำสุด</li>
+      <li><b>ไม่รวมน้ำขึ้นน้ำลง</b> ความลึกน้ำจริง ณ เวลาใดต้องบวกหรือลบระดับน้ำขณะนั้นที่เทียบกับ MSL ถ้าระดับน้ำที่มีอ้างอิงระดับอื่น เช่น ความสูงน้ำในมาตราน้ำที่เทียบกับระดับน้ำลงต่ำสุด ต้องแปลงเป็น MSL ก่อน ดูหน้า<a href="tide.html">ระดับน้ำทะเล</a></li>
+      <li><b>ความละเอียด</b> หนึ่งค่าต่อเซลล์ 15 พิลิปดา ประมาณ 460 × 460 เมตร เป็นค่าตัวแทนของทั้งเซลล์ ร่องน้ำ สันดอน กองหิน หรือสิ่งปลูกสร้างที่เล็กกว่านี้ไม่ปรากฏ หน้านี้จึงแสดงเป็นเมตรเต็ม ขนาดเซลล์ไม่ใช่ความละเอียดจริง ในพื้นที่ที่ไม่มีการวัด รายละเอียดจริงหยาบกว่าขนาดเซลล์มาก ร่องน้ำขุดลอกและแอ่งจอดเรือของท่าเรือโดยทั่วไปไม่อยู่ในกริดแม้จะกว้างกว่าหนึ่งเซลล์ บางเซลล์ในแอ่งท่าเรือให้ค่าเป็นบก หินโสโครกและเกาะขนาดเล็กกลางทะเลอาจไม่ปรากฏเลย และบางเซลล์ใกล้ฝั่งลึกผิดปกติจากเซลล์รอบข้าง</li>
+      <li><b>ที่มาของค่า</b> ในน่านน้ำไทย ETOPO 2022 ใช้กริด GEBCO_2022 เป็นฐาน ซึ่งนอกแนวที่เรือสำรวจผ่านเป็นค่าที่ประมาณจากความโน้มถ่วงที่วัดด้วยดาวเทียมและการประมาณค่าระหว่างจุด กดปุ่ม “เซลล์ที่มีการวัดจริง” เพื่อดูว่าเซลล์ใดของ GEBCO_2026 มีข้อมูลหยั่งน้ำจริง (สีดำ) พื้นที่ที่เหลือคือค่าประมาณหรือค่าจากกริดสำเร็จรูปอื่น ชั้นนี้เป็นของกริดรุ่นใหม่กว่าที่ ETOPO 2022 ใช้ จึงบอกได้โดยประมาณเท่านั้น และเซลล์สีดำไม่ได้แปลว่าค่าที่อ่านได้ถูกต้อง</li>
+      <li><b>น้ำตื้นใกล้ฝั่ง</b> เชื่อได้น้อยที่สุด ความคลาดเคลื่อนอาจมากกว่าความลึกที่อ่านได้ และแนวชายฝั่งของกริดอาจเหลื่อมกับแผนที่ฐาน งานวิจัยของมหาวิทยาลัยบูรพาที่เทียบกริด GEBCO 30 พิลิปดากับแผนที่เดินเรือของกรมอุทกศาสตร์พบว่าข้อมูลที่คลาดเคลื่อนอยู่ในเกณฑ์ยอมรับได้มีร้อยละ 64.50 ในพื้นที่พื้นทะเลค่อนข้างเรียบ (อ่าวปากพนังถึงแหลมคอกวาง) และร้อยละ 51.68 ในพื้นที่ขรุขระ (อ่าวตราดถึงเกาะกูด) และบริเวณชายฝั่งของทั้งสองพื้นที่คลาดเคลื่อนมากกว่า ±2 เมตร (จินตเศรณี, 2556) และได้จัดทำชุดข้อมูลแก้ไขสำหรับอ่าวไทยจากแผนที่เดินเรือประมาณ 60 ระวาง (Jintasaeranee &amp; Buranapratheprat, 2017) ผลดังกล่าวเป็นของกริดรุ่นเก่ากว่าที่ใช้ในหน้านี้ จึงใช้เป็นขนาดโดยประมาณของความไม่แน่นอนเท่านั้น</li>
+      <li><b>หน้าตัด</b> สุ่มค่าตามแนวเส้นตรงระหว่างจุดที่แตะ ระยะห่างจุดประมาณหนึ่งเซลล์ และอ่านไม่เกินประมาณ 400 จุดต่อแนว แนวที่ยาวกว่าประมาณ 180 กิโลเมตรจึงอ่านห่างกว่าขนาดเซลล์ ค่าลึกที่สุดและตื้นที่สุดเป็นของจุดที่อ่านเท่านั้น ไม่ใช่ของทั้งแนว ระยะทางคิดบนทรงกลมรัศมี 6,371 กิโลเมตร ต่างจากระยะบนทรงรี WGS84 ไม่เกินประมาณร้อยละ 0.5</li>
+    </ul>
+  </section>
+
+  <section class="panel src" aria-labelledby="h-src">
+    <h2 id="h-src">แหล่งข้อมูล</h2>
+    <div><h3>ค่าความลึกและชั้น “ช่วงความลึก” — ETOPO 2022 (อ่านสดจาก NOAA)</h3>
+      <p><b>NOAA National Centers for Environmental Information. 2022: ETOPO 2022 15 Arc-Second Global Relief Model.</b> <a href="https://doi.org/10.25921/fd45-gt74" target="_blank" rel="noopener">doi:10.25921/fd45-gt74</a> · รุ่น v1 เผยแพร่ ต.ค. 2565 · ระดับอ้างอิง EGM2008 · ข้อมูลเปิดของ NOAA ใช้ได้โดยไม่มีค่าใช้จ่าย โปรดอ้างอิงตามข้างต้น · อ่านผ่านบริการ <a href="https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_global_mosaic/ImageServer" target="_blank" rel="noopener">NCEI DEM Global Mosaic ImageServer</a> ทุกครั้งที่แตะ ไม่ได้เก็บสำเนาไว้ในเว็บนี้ · รายละเอียดวิธีทำ: MacFerrin et al. (2025) <a href="https://doi.org/10.5194/essd-17-1835-2025" target="_blank" rel="noopener">Earth Syst. Sci. Data 17, 1835–1849</a></p></div>
+    <div><h3>ชั้น “เซลล์ที่มีการวัดจริง” — GEBCO_2026 TID (WMS สด)</h3>
+      <p><b>GEBCO Bathymetric Compilation Group 2026 (2026). The GEBCO_2026 Grid – a continuous terrain model for oceans and land at 15 arc-second intervals.</b> <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" target="_blank" rel="noopener">doi:10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa</a> · สาธารณสมบัติ ใช้ได้โดยไม่มีค่าใช้จ่าย · ภาพจาก <a href="https://www.gebco.net/data-products/gebco-web-services/web-map-service" target="_blank" rel="noopener">GEBCO Web Map Service</a> (ชั้น GEBCO_LATEST_TID) · GEBCO ระบุว่าข้อมูลนี้ <a href="https://www.gebco.net/disclaimer" target="_blank" rel="noopener">ห้ามใช้เดินเรือหรือเพื่อความปลอดภัยทางทะเล</a> · ชั้นนี้เป็นของกริดรุ่นใหม่กว่า ETOPO 2022 ที่ใช้อ่านค่า จึงบอกได้โดยประมาณเท่านั้นว่าเซลล์ใดมีการวัดจริง</p></div>
+    <div><h3>แผนที่ฐาน</h3>
+      <p>© ผู้ร่วมสร้าง <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL)</p></div>
+    <div><h3>งานวิจัยเรื่องความคลาดเคลื่อนของกริดในอ่าวไทย</h3>
+      <p>เผชิญโชค จินตเศรณี (2556). <a href="https://scijournal.buu.ac.th/index.php/sci/article/view/681" target="_blank" rel="noopener">การศึกษาเบื้องต้นของความคลาดเคลื่อนของข้อมูลความลึกในอ่าวไทย</a>. วารสารวิทยาศาสตร์บูรพา 18(2), 97–106.</p>
+      <p>Jintasaeranee, P. &amp; Buranapratheprat, A. (2017). <a href="https://scijournal.buu.ac.th/index.php/sci/article/view/1307" target="_blank" rel="noopener">A Correction of the General Bathymetric Data in the Gulf of Thailand</a>. Burapha Science Journal 22(2), 118–134.</p>
+      <p>เผชิญโชค จินตเศรณี (2555ก). <a href="https://scijournal.buu.ac.th/index.php/sci/article/view/761" target="_blank" rel="noopener">ความคลาดเคลื่อนของแผนที่พื้นมหาสมุทรทั่วไป (GEBCO3 arc-second) ในบริเวณอ่าวไทยตอนบน</a>. วารสารวิทยาศาสตร์บูรพา 17(1), 69–76. (ชื่อเรื่องตามที่วารสารพิมพ์ ศึกษากริด GEBCO 30 พิลิปดา)</p>
+      <p>เผชิญโชค จินตเศรณี (2555ข). <a href="https://scijournal.buu.ac.th/index.php/sci/article/view/738" target="_blank" rel="noopener">ความคลาดเคลื่อนของแผนที่พื้นมหาสมุทรทั่วไป (GEBCO1 และ ETOPO1) ในบริเวณอ่าวไทยตอนบน</a>. วารสารวิทยาศาสตร์บูรพา 17(2), 72–81.</p></div>
+    <div><h3>ข้อมูลที่ต้องใช้แทนเมื่อถึงขั้นออกแบบหรือเดินเรือ (ไม่ได้นำมาแสดงในหน้านี้)</h3>
+      <p><b>กรมอุทกศาสตร์ กองทัพเรือ</b> — แผนที่เดินเรือและ ENC เป็นข้อมูลทางการ มีลิขสิทธิ์ ต้องจัดหาจากกรมฯ: <a href="https://www.hydro.navy.mi.th/" target="_blank" rel="noopener">hydro.navy.mi.th</a></p>
+      <p><b>กรมทรัพยากรทางทะเลและชายฝั่ง</b> — เส้นชั้นความลึกพื้นท้องทะเล มาตราส่วน 1:50,000 ดูได้ในระบบแผนที่ของกรมฯ: <a href="https://marinemap.dmcr.go.th/" target="_blank" rel="noopener">marinemap.dmcr.go.th</a></p></div>
+  </section>
+
+  <footer class="site"><p>อ่านค่าจากบริการของ NOAA และ GEBCO โดยตรงในเบราว์เซอร์ของคุณ ใช้ประกอบการวางแผนเบื้องต้น ไม่ใช้เดินเรือหรือออกแบบ</p><p><a href="./">หน้าแรก</a></p></footer>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const NS = "http://www.w3.org/2000/svg";
+  const IMG = "https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_global_mosaic/ImageServer";
+  const ETOPO_RASTER = 4593;          // ETOPO_2022_v1_15s_surface_elev inside the NCEI mosaic
+  const CELL_M = 460;                 // 15 arc-second cell, metres (north-south)
+  const MAX_SAMPLES = 400, MAX_VERTS = 12, CHUNK = 500;
+  const BOUNDS = [[5.2, 95.3], [14.6, 105.2]];
+  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;   // guarded so the Node export branch below does not throw
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // depth classes: elevation range [lo, hi) in metres, label in metres of depth
+  const CLASSES = [
+    [-5, 0, "0–5", "#e3f1ef"], [-10, -5, "5–10", "#c4e2e3"], [-20, -10, "10–20", "#a3d0d3"], [-50, -20, "20–50", "#7dbac0"],
+    [-100, -50, "50–100", "#539fa8"], [-200, -100, "100–200", "#2f828e"], [-1000, -200, "200–1,000", "#17606d"], [-12000, -1000, "> 1,000", "#0b3f4a"],
+  ];
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const RULE = encodeURIComponent(JSON.stringify({
+    rasterFunction: "Colormap",
+    rasterFunctionArguments: {
+      Colormap: CLASSES.map((c, i) => [i + 1, ...hex(c[3])]),
+      Raster: { rasterFunction: "Remap", rasterFunctionArguments: { InputRanges: CLASSES.flatMap(c => [c[0], c[1]]), OutputValues: CLASSES.map((c, i) => i + 1), AllowUnmatched: false } },
+    },
+  }));
+
+  // ---------------------------------------------------------------- pure helpers (also used by the Node test)
+  function parseLatLon(text) {
+    const m = String(text).trim().match(/^(-?\d+(?:\.\d+)?)\s*[°]?\s*[NnSs]?\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*[°]?\s*[EeWw]?$/);
+    if (!m) return null;
+    const lat = +m[1], lon = +m[2];
+    if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)) return null;
+    return { lat, lon };
+  }
+  const RAD = Math.PI / 180;
+  function dist(a, b) {   // metres on a sphere of radius 6,371 km
+    const dLat = (b.lat - a.lat) * RAD, dLon = (b.lon - a.lon) * RAD;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dLon / 2) ** 2;
+    return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  // sample points along a polyline: every vertex, plus evenly spaced points no closer than the grid cell
+  function alongLine(verts) {
+    const segs = []; let total = 0;
+    for (let i = 1; i < verts.length; i++) { const d = dist(verts[i - 1], verts[i]); segs.push(d); total += d; }
+    const step = Math.max(CELL_M, total / MAX_SAMPLES);
+    const pts = [{ lat: verts[0].lat, lon: verts[0].lon, d: 0, v: 0 }]; let run = 0;
+    segs.forEach((len, i) => {
+      const a = verts[i], b = verts[i + 1], n = Math.max(1, Math.round(len / step));
+      for (let k = 1; k <= n; k++) {
+        const t = k / n;
+        pts.push({ lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t, d: run + len * t, v: k === n ? i + 1 : -1 });
+      }
+      run += len;
+    });
+    return { pts, total, step: total / Math.max(1, pts.length - 1) };
+  }
+  function niceStep(span, target) {
+    const raw = span / target, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  }
+  const fmtLat = v => v.toFixed(5), fmtLon = v => v.toFixed(5);
+  const fmtDist = m => m >= 10000 ? (m / 1000).toFixed(1) + " km" : m >= 1000 ? (m / 1000).toFixed(2) + " km" : Math.round(m) + " m";
+  // one reading in words: whole metres only
+  function describe(z) {
+    if (z == null) return { big: "–", what: "ไม่มีค่าในกริดที่จุดนี้", tip: "ไม่มีค่า" };
+    const r = Math.round(z);
+    if (r < 0) return { big: (-r).toLocaleString("en"), unit: "m", what: "ความลึกใต้ระดับน้ำทะเลปานกลางโดยประมาณ", tip: `ลึก ${(-r).toLocaleString("en")} m` };
+    if (r === 0) return { big: "0", unit: "m", what: "อยู่ที่ระดับศูนย์ของกริด (แนวชายฝั่งโดยประมาณ)", tip: "0 m" };
+    return { big: `+${r}`, unit: "m", what: "กริดให้ค่าเป็นบก สูงจากระดับน้ำทะเลปานกลางโดยประมาณ", tip: `บก +${r} m` };
+  }
+
+  // ---------------------------------------------------------------- NOAA sampling: one POST per 500 points
+  async function sample(points) {
+    const out = new Array(points.length).fill(null); let res = null, other = false;
+    for (let s = 0; s < points.length; s += CHUNK) {
+      const part = points.slice(s, s + CHUNK);
+      const body = new URLSearchParams({
+        geometry: JSON.stringify({ points: part.map(p => [+p.lon.toFixed(6), +p.lat.toFixed(6)]), spatialReference: { wkid: 4326 } }),
+        geometryType: "esriGeometryMultipoint", returnFirstValueOnly: "true", f: "json",
+      });
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+      let j;
+      try {
+        const r = await fetch(IMG + "/getSamples", { method: "POST", body, signal: ctl.signal });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        j = await r.json();
+      } finally { clearTimeout(timer); }
+      if (j.error || !Array.isArray(j.samples)) throw new Error((j.error && j.error.message) || "no samples");
+      j.samples.forEach(x => {
+        const v = parseFloat(x.value);
+        if (Number.isFinite(v)) out[s + x.locationId] = v;
+        if (x.resolution) res = x.resolution;
+        if (x.rasterId !== ETOPO_RASTER) other = true;
+      });
+    }
+    return { z: out, arcsec: res ? Math.round(res * 3600) : null, other };
+  }
+  const srcLabel = r => r.other ? `DEM อื่นใน NCEI mosaic${r.arcsec ? ` (กริด ${r.arcsec}″)` : ""}` : `ETOPO 2022${r.arcsec ? ` · กริด ${r.arcsec}″` : ""}`;
+
+  if (typeof module !== "undefined" && module.exports) { module.exports = { parseLatLon, dist, alongLine, niceStep, describe, sample, RULE, CLASSES }; return; }
+
+  // ---------------------------------------------------------------- map
+  const map = L.map("map", { zoomSnap: 0.25, scrollWheelZoom: false, doubleClickZoom: false, minZoom: 4, maxZoom: 13, maxBounds: [[-12, 78], [30, 125]] });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+  }).addTo(map);
+  map.fitBounds(BOUNDS, { padding: [10, 10] });
+  L.control.scale({ imperial: false }).addTo(map);
+  // wheel zoom only after the map has been clicked, so the page still scrolls past it
+  map.on("click", () => map.scrollWheelZoom.enable());
+  map.getContainer().addEventListener("mouseleave", () => map.scrollWheelZoom.disable());
+
+  // depth layers live in their own pane: above the base tiles, outside the grey filter on .leaflet-tile-pane
+  map.createPane("depth").style.zIndex = 250;
+  map.createPane("tid").style.zIndex = 260;
+  const ClassLayer = L.TileLayer.extend({
+    getTileUrl(c) {
+      const b = this._tileCoordsToBounds(c), sw = L.CRS.EPSG3857.project(b.getSouthWest()), ne = L.CRS.EPSG3857.project(b.getNorthEast());
+      return `${IMG}/exportImage?bbox=${sw.x},${sw.y},${ne.x},${ne.y}&bboxSR=3857&imageSR=3857&size=256,256&format=png32&interpolation=RSP_BilinearInterpolation&f=image&renderingRule=${RULE}`;
+    },
+  });
+  const LAYERS = {
+    class: new ClassLayer("", { pane: "depth", opacity: 0.88, maxNativeZoom: 11, attribution: '<a href="https://doi.org/10.25921/fd45-gt74" target="_blank" rel="noopener">ETOPO 2022</a>, NOAA NCEI' }),
+    none: null,
+  };
+  const TID = L.tileLayer.wms("https://wms.gebco.net/mapserv?", { layers: "GEBCO_LATEST_TID", format: "image/png", transparent: true, version: "1.3.0", pane: "tid", opacity: 0.75, attribution: '<a href="https://www.gebco.net" target="_blank" rel="noopener">GEBCO_2026 TID</a>' });
+  const HINTS = {
+    class: "สีแบ่งตามช่วงความลึกของ ETOPO 2022 ซึ่งเป็นชุดเดียวกับค่าที่อ่านได้ บนบกไม่ลงสี",
+    none: "แสดงเฉพาะแผนที่ฐาน ยังแตะอ่านความลึกได้ตามปกติ",
+  };
+  let layerKey = "class", tidOn = false;
+  function legend() {
+    let h = "";
+    if (layerKey === "class") h += "<b>ความลึก (m) ใต้ ≈MSL</b>" + CLASSES.map(c => `<span><i style="background:${c[3]}"></i>${c[2]}</span>`).join("");
+    if (tidOn) h += `<span><i class="tid"></i>มีการวัดจริง (GEBCO TID)</span>`;
+    $("legend").innerHTML = h; $("legend").hidden = !h;
+  }
+  function setLayer(k) {
+    Object.values(LAYERS).forEach(l => l && map.removeLayer(l));
+    layerKey = k; if (LAYERS[k]) LAYERS[k].addTo(map);
+    document.querySelectorAll("[data-layer]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.layer === k)));
+    $("layer-hint").textContent = HINTS[k] + (tidOn ? " · จุดสีดำคือเซลล์ของ GEBCO_2026 ที่มีข้อมูลหยั่งน้ำจริง ที่เหลือเป็นค่าประมาณ" : "");
+    legend();
+  }
+  document.querySelectorAll("[data-layer]").forEach(b => b.addEventListener("click", () => setLayer(b.dataset.layer)));
+  $("tid").addEventListener("click", () => {
+    tidOn = !tidOn; $("tid").setAttribute("aria-pressed", String(tidOn));
+    if (tidOn) TID.addTo(map); else map.removeLayer(TID);
+    setLayer(layerKey);
+  });
+  setLayer("class");
+
+  // ---------------------------------------------------------------- downloads
+  function download(name, head, rows) {
+    const q = v => { const s = v == null ? "" : String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const csv = "﻿" + [head, ...rows].map(r => r.map(q).join(",")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  const today = () => new Date().toISOString().slice(0, 10);
+  const depthCol = z => z == null ? "" : Math.round(z) < 0 ? -Math.round(z) : "";
+  const elevCol = z => z == null ? "" : Math.round(z);
+
+  // ---------------------------------------------------------------- point reading
+  let mode = "point", pin = null, seq = 0; const POINTS = [];
+  function pinAt(lat, lon, text) {
+    if (pin) pin.remove();
+    pin = L.circleMarker([lat, lon], { radius: 7, color: "#ffffff", weight: 2, fillColor: "#a01a58", fillOpacity: 1, interactive: false }).addTo(map)
+      .bindTooltip(text, { permanent: true, direction: "top", offset: [0, -8], className: "dep-tip" });
+  }
+  async function readPoint(lat, lon) {
+    const my = ++seq, pos = `${fmtLat(lat)} N, ${fmtLon(lon)} E`;
+    pinAt(lat, lon, "…");
+    $("read").innerHTML = `<p class="loading">กำลังอ่านค่าที่ ${pos} …</p>`;
+    try {
+      const r = await sample([{ lat, lon }]);
+      if (my !== seq) return;
+      const z = r.z[0], d = describe(z), rz = z == null ? null : Math.round(z);
+      pinAt(lat, lon, d.tip);
+      $("read").innerHTML = `<span class="big num">${d.big}${d.unit ? ` <small>${d.unit}</small>` : ""}</span>
+        <span class="what">${d.what}</span>
+        <span class="hint num">${pos} (WGS84) · ${esc(srcLabel(r))}</span>
+        ${rz != null && rz < 0 && rz > -10 ? '<span class="hint">น้ำตื้นใกล้ฝั่ง ความคลาดเคลื่อนของกริดอาจมากกว่าความลึกที่อ่านได้</span>' : ""}
+        <span class="hint">ค่าของเซลล์กริดที่จุดนี้ตกอยู่ ไม่รวมน้ำขึ้นน้ำลง ไม่ใช่ความลึกจาก chart datum ของแผนที่เดินเรือ</span>`;
+      POINTS.push({ lat, lon, z, src: srcLabel(r) });
+      if (POINTS.length > 50) POINTS.shift();
+      renderPoints();
+    } catch (e) {
+      if (my !== seq) return;
+      pinAt(lat, lon, "อ่านไม่ได้");
+      $("read").innerHTML = `<p class="err">อ่านค่าจากบริการของ NOAA ไม่สำเร็จ (${esc(e.name === "AbortError" ? "หมดเวลา" : e.message)}) ตรวจการเชื่อมต่อแล้วลองแตะอีกครั้ง</p>`;
+    }
+  }
+  function renderPoints() {
+    $("pts-box").hidden = !POINTS.length;
+    $("pts").innerHTML = POINTS.map((p, i) => `<tr><td>${i + 1}</td><td>${fmtLat(p.lat)}</td><td>${fmtLon(p.lon)}</td><td>${elevCol(p.z)}</td><td>${depthCol(p.z)}</td></tr>`).reverse().join("");
+  }
+  $("pts-clear").addEventListener("click", () => { POINTS.length = 0; renderPoints(); });
+  $("pts-csv").addEventListener("click", () => download(`bathy_points_${today()}.csv`,
+    ["No", "Lat (WGS84)", "Lon (WGS84)", "Elevation (m, + up, zero = EGM2008 approx. MSL)", "Depth (m, + down, below approx. MSL, not chart datum)", "Source"],
+    POINTS.map((p, i) => [i + 1, fmtLat(p.lat), fmtLon(p.lon), elevCol(p.z), depthCol(p.z), p.src + " via NOAA NCEI, not for navigation"])));
+  $("goto").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const p = parseLatLon($("ll").value), bad = !p;
+    $("ll").classList.toggle("bad", bad); $("ll-err").hidden = !bad;
+    if (bad) { $("ll-err").textContent = "อ่านพิกัดไม่ได้ พิมพ์ละติจูดแล้วตามด้วยลองจิจูดเป็นองศาทศนิยม เช่น 10.0, 101.0"; return; }
+    if (!map.getBounds().contains([p.lat, p.lon])) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 8), { animate: !reduce });
+    readPoint(p.lat, p.lon);
+  });
+
+  // ---------------------------------------------------------------- profile line
+  const verts = []; let vLayer = L.layerGroup().addTo(map), PROFILE = null, hover = null;
+  const letter = i => String.fromCharCode(65 + i);
+  function lineLength() { let t = 0; for (let i = 1; i < verts.length; i++) t += dist(verts[i - 1], verts[i]); return t; }
+  function caption() {
+    $("cap").innerHTML = mode === "point" ? "แตะแผนที่เพื่ออ่านความลึก"
+      : !verts.length ? "แตะแผนที่เพื่อวางจุดเริ่มของแนวหน้าตัด"
+      : verts.length === 1 ? "แตะจุดถัดไปของแนว"
+      : `<b>${verts.length} จุด</b> · ${fmtDist(lineLength())} · กด “สร้างหน้าตัด”`;
+  }
+  function drawLine() {
+    vLayer.clearLayers();
+    if (verts.length > 1) L.polyline(verts.map(v => [v.lat, v.lon]), { color: "#a01a58", weight: 3, interactive: false }).addTo(vLayer);
+    verts.forEach((v, i) => L.marker([v.lat, v.lon], { interactive: false, icon: L.divIcon({ className: "vtx", html: letter(i), iconSize: [20, 20] }) }).addTo(vLayer));
+    $("undo").disabled = $("clear").disabled = !verts.length;
+    $("run").disabled = verts.length < 2;
+    caption();
+  }
+  function setMode(m) {
+    mode = m;
+    $("m-point").setAttribute("aria-pressed", String(m === "point")); $("m-line").setAttribute("aria-pressed", String(m === "line"));
+    $("line-acts").hidden = m !== "line";
+    map.invalidateSize(); caption();
+  }
+  $("m-point").addEventListener("click", () => setMode("point"));
+  $("m-line").addEventListener("click", () => setMode("line"));
+  $("undo").addEventListener("click", () => { verts.pop(); drawLine(); });
+  $("clear").addEventListener("click", () => { verts.length = 0; drawLine(); });
+  map.on("click", ev => {
+    const lat = ev.latlng.lat, lon = ev.latlng.lng;
+    if (mode === "point") { readPoint(lat, lon); return; }
+    if (verts.length >= MAX_VERTS) { $("cap").textContent = `แนวหนึ่งมีได้ไม่เกิน ${MAX_VERTS} จุด`; return; }
+    verts.push({ lat, lon }); drawLine();
+  });
+
+  let runSeq = 0;
+  $("run").addEventListener("click", async () => {
+    const my = ++runSeq, line = alongLine(verts), vs = verts.map(v => ({ ...v }));
+    $("run").disabled = true; $("prof-csv").disabled = true; PROFILE = null;
+    $("prof").innerHTML = `<p class="loading">กำลังอ่านความลึก ${line.pts.length} จุดตามแนว ${fmtDist(line.total)} …</p>`;
+    if (matchMedia("(max-width: 900px)").matches) $("prof-panel").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    try {
+      const r = await sample(line.pts);
+      if (my !== runSeq) return;
+      line.pts.forEach((p, i) => { p.z = r.z[i]; });
+      PROFILE = { ...line, verts: vs, src: srcLabel(r) };
+      renderProfile();
+    } catch (e) {
+      if (my !== runSeq) return;
+      $("prof").innerHTML = `<p class="err">อ่านค่าจากบริการของ NOAA ไม่สำเร็จ (${esc(e.name === "AbortError" ? "หมดเวลา" : e.message)}) กด “สร้างหน้าตัด” อีกครั้ง</p>`;
+    } finally { if (my === runSeq) $("run").disabled = verts.length < 2; }
+  });
+
+  function el(tag, attrs, parent, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function renderProfile() {
+    const P = PROFILE, box = $("prof");
+    const ok = P.pts.filter(p => p.z != null);
+    if (ok.length < 2) { box.innerHTML = '<p class="err">แนวนี้ไม่มีค่าในกริด ลองลากแนวใหม่</p>'; return; }
+    const zs = ok.map(p => Math.round(p.z)), zMin = Math.min(...zs), zMax = Math.max(...zs);
+    const sea = zs.filter(z => z < 0);
+    box.innerHTML = `<p class="chart-read" id="chart-read">ชี้หรือแตะบนกราฟเพื่ออ่านค่าตามแนว</p><div class="chart-box" id="chart-box"></div>
+      <dl class="stats">
+        <div><dt>ความยาวแนว</dt><dd>${fmtDist(P.total)}</dd></div>
+        <div><dt>ลึกที่สุด</dt><dd>${sea.length ? -Math.min(...sea) + " m" : "–"}</dd></div>
+        <div><dt>${zMax > 0 ? "สูงสุดบนบก" : "ตื้นที่สุด"}</dt><dd>${zMax > 0 ? "+" + zMax + " m" : -zMax + " m"}</dd></div>
+        <div><dt>จุดที่อ่าน</dt><dd>${P.pts.length} จุด ทุก ~${fmtDist(P.step)}</dd></div>
+      </dl>
+      ${P.step > CELL_M * 1.05 ? `<p class="notice">แนวนี้ยาว จึงอ่านค่าห่างกันประมาณ ${fmtDist(P.step)} ซึ่งมากกว่าขนาดเซลล์ของกริด (${CELL_M} m) ค่าลึกที่สุดและตื้นที่สุดเป็นของจุดที่อ่านเท่านั้น จุดที่ลึกหรือตื้นกว่านี้ระหว่างจุดอ่านอาจไม่ปรากฏ ถ้าต้องการรายละเอียดให้ลากแนวสั้นลง</p>` : ""}
+      <p class="hint">${esc(P.src)} · ศูนย์ = ระดับน้ำทะเลปานกลางโดยประมาณ (EGM2008) · ไม่รวมน้ำขึ้นน้ำลง · <span id="ve"></span></p>`;
+    drawChart();
+    $("prof-csv").disabled = false;
+  }
+  function drawChart() {
+    const P = PROFILE, box = $("chart-box"); if (!P || !box) return;
+    const W = Math.max(300, Math.round(box.clientWidth)), H = W < 480 ? 260 : 320, L0 = 46, R0 = 14, T = 22, B = H - 34;
+    box.innerHTML = "";
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img", "aria-label": "กราฟหน้าตัดความลึกตามระยะทาง" }, box);
+    const pts = P.pts.filter(p => p.z != null).map(p => ({ ...p, r: Math.round(p.z) }));
+    const lo0 = Math.min(0, ...pts.map(p => p.r)), hi0 = Math.max(0, ...pts.map(p => p.r));
+    const st = niceStep(Math.max(hi0 - lo0, 4), 5), lo = Math.floor(lo0 / st) * st, hi = hi0 > 0 ? Math.ceil(hi0 / st) * st : 0;
+    const top = hi > 0 ? hi : (hi - lo) * 0.06;         // a little air above the water line
+    const X = d => L0 + (W - L0 - R0) * (P.total ? d / P.total : 0), Y = z => T + (B - T) * (top - z) / (top - lo);
+    for (let v = lo; v <= hi + 1e-9; v += st) {
+      el("line", { x1: L0, x2: W - R0, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }, svg);
+      el("text", { x: L0 - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)", "font-family": "var(--font-num)" }, svg, v > 0 ? "+" + v : String(Math.abs(v)));
+    }
+    el("text", { x: 4, y: 12, "font-size": 11, fill: "var(--muted)" }, svg, "ลึก (m)");
+    const km = P.total >= 2000, xs = niceStep(km ? P.total / 1000 : P.total, W < 480 ? 4 : 7);
+    for (let v = 0; v <= (km ? P.total / 1000 : P.total) + 1e-9; v += xs) {
+      const x = X(km ? v * 1000 : v);
+      el("line", { x1: x, x2: x, y1: B, y2: B + 4, stroke: "var(--field)" }, svg);
+      el("text", { x, y: B + 16, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)", "font-family": "var(--font-num)" }, svg, +v.toFixed(2));
+    }
+    el("text", { x: W - R0, y: H - 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, svg, `ระยะทาง (${km ? "km" : "m"})`);
+    // water: between the zero line and the seabed
+    let w = `M${X(pts[0].d).toFixed(1)},${Y(0).toFixed(1)}`;
+    pts.forEach(p => { w += ` L${X(p.d).toFixed(1)},${Y(Math.min(p.r, 0)).toFixed(1)}`; });
+    w += ` L${X(pts[pts.length - 1].d).toFixed(1)},${Y(0).toFixed(1)} Z`;
+    el("path", { d: w, fill: "var(--c1)", opacity: 0.7 }, svg);
+    // ground below the bed line
+    let g = `M${X(pts[0].d).toFixed(1)},${B}`;
+    pts.forEach(p => { g += ` L${X(p.d).toFixed(1)},${Y(p.r).toFixed(1)}`; });
+    g += ` L${X(pts[pts.length - 1].d).toFixed(1)},${B} Z`;
+    el("path", { d: g, fill: "var(--grid)" }, svg);
+    el("line", { x1: L0, x2: W - R0, y1: Y(0), y2: Y(0), stroke: "var(--ink)", "stroke-width": 1 }, svg);
+    el("text", { x: W - R0 - 2, y: Y(0) - 4, "text-anchor": "end", "font-size": 10.5, fill: "var(--ink)" }, svg, "0 = ≈MSL");
+    P.verts.forEach((v, i) => {
+      const d = P.pts.find(p => p.v === i).d, x = X(d);
+      el("line", { x1: x, x2: x, y1: T - 4, y2: B, stroke: "var(--mark)", "stroke-dasharray": "2 3", opacity: 0.8 }, svg);
+      el("text", { x: Math.min(Math.max(x, L0 + 5), W - R0 - 5), y: T - 8, "text-anchor": "middle", "font-size": 11, "font-weight": 600, fill: "var(--mark)" }, svg, letter(i));
+    });
+    el("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${X(p.d).toFixed(1)},${Y(p.r).toFixed(1)}`).join(" "), fill: "none", stroke: "var(--accent)", "stroke-width": 1.8, "stroke-linejoin": "round" }, svg);
+    el("line", { x1: L0, x2: W - R0, y1: B, y2: B, stroke: "var(--rule)" }, svg);
+    const ve = P.total ? ((B - T) / (top - lo)) / ((W - L0 - R0) / P.total) : 0;
+    if ($("ve")) $("ve").textContent = `ขยายแนวดิ่งประมาณ ${ve >= 10 ? Math.round(ve).toLocaleString("en") : ve.toFixed(1)} เท่า`;
+    // readout
+    const cur = el("line", { x1: 0, x2: 0, y1: T, y2: B, stroke: "var(--ink)", opacity: 0 }, svg);
+    const dot = el("circle", { r: 4, fill: "var(--mark)", stroke: "var(--panel)", "stroke-width": 1.5, opacity: 0 }, svg);
+    const hit = el("rect", { x: L0, y: 0, width: W - L0 - R0, height: H, fill: "transparent" }, svg);
+    const move = ev => {
+      const rc = svg.getBoundingClientRect(), x = (ev.clientX - rc.left) * (W / rc.width);
+      const d = Math.min(P.total, Math.max(0, (x - L0) / (W - L0 - R0) * P.total));
+      let best = pts[0]; for (const p of pts) if (Math.abs(p.d - d) < Math.abs(best.d - d)) best = p;
+      cur.setAttribute("x1", X(best.d)); cur.setAttribute("x2", X(best.d)); cur.setAttribute("opacity", 0.6);
+      dot.setAttribute("cx", X(best.d)); dot.setAttribute("cy", Y(best.r)); dot.setAttribute("opacity", 1);
+      $("chart-read").textContent = `${fmtDist(best.d)} · ${describe(best.z).tip} · ${fmtLat(best.lat)} N, ${fmtLon(best.lon)} E`;
+      if (!hover) hover = L.circleMarker([best.lat, best.lon], { radius: 6, color: "#ffffff", weight: 2, fillColor: "#13232a", fillOpacity: 1, interactive: false }).addTo(map);
+      else hover.setLatLng([best.lat, best.lon]);
+    };
+    hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move);
+    hit.addEventListener("pointerleave", ev => { if (ev.pointerType === "mouse") { cur.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); if (hover) { hover.remove(); hover = null; } } });
+    if (window.FX) FX.enter(box);
+  }
+  let rsz = null, lastW = 0;
+  addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(() => { const b = $("chart-box"); if (b && b.clientWidth !== lastW) { lastW = b.clientWidth; drawChart(); } }, 200); });
+
+  $("prof-csv").addEventListener("click", () => {
+    if (!PROFILE) return;
+    download(`bathy_profile_${today()}.csv`,
+      ["No", "Vertex", "Distance (m)", "Lat (WGS84)", "Lon (WGS84)", "Elevation (m, + up, zero = EGM2008 approx. MSL)", "Depth (m, + down, below approx. MSL, not chart datum)", "Source"],
+      PROFILE.pts.map((p, i) => [i + 1, p.v >= 0 ? letter(p.v) : "", Math.round(p.d), fmtLat(p.lat), fmtLon(p.lon), elevCol(p.z), depthCol(p.z), PROFILE.src + " via NOAA NCEI, tide not included, not for navigation"]));
+  });
+
+  caption();
+})();
+</script>
+</body>
+</html>

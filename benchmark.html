@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="หมุดระดับชายฝั่งอ่าวไทยของกรมทรัพยากรธรณี 85 หมุดใน 7 จังหวัด พร้อมค่าระดับเหนือระดับน้ำทะเลปานกลางตามที่เผยแพร่ พิกัด UTM และที่มาของข้อมูล ไม่ใช่โครงข่ายหมุดระดับทั้งประเทศ">
+<title>หมุดระดับชายฝั่งอ่าวไทย (กรมทรัพยากรธรณี)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+/* Layout: Thailand map on the left (sticky on wide screens), benchmark sheet + index on the right.
+   Hovering a row flies the map to that mark; pressing it pins the mark and opens its sheet. */
+.wrap { max-width: 1320px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.side { display: grid; gap: 14px; min-width: 0; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* map inside a chart neatline (double border) */
+.map-box {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); margin: 4px;
+  background: var(--panel); border: 1px solid var(--rule); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--rule);
+}
+#map { height: calc(100vh - 40px); max-height: 900px; min-height: 420px; z-index: 0; }
+@media (max-width: 900px) { .map-box { position: relative; top: 0; } #map { height: 58vh; min-height: 340px; } }
+.map-caption {
+  position: absolute; left: 66px; top: 10px; z-index: 500; max-width: calc(100% - 80px);
+  background: var(--panel); border: 1px solid var(--rule); padding: 5px 12px; font-size: .86rem; pointer-events: none;
+}
+.map-caption b { font-size: .98rem; font-weight: 600; }
+.legend {
+  position: absolute; right: 10px; bottom: 26px; z-index: 500; background: var(--panel); border: 1px solid var(--rule);
+  padding: 8px 12px; font-size: .8rem; display: grid; gap: 2px;
+}
+.legend b { font-weight: 600; }
+.legend span { display: flex; align-items: center; gap: 7px; }
+.legend i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.legend i.sq { border-radius: 0; transform: rotate(45deg) scale(.85); background: #13232a; }
+@media (max-width: 560px) { .legend { display: none; } .map-caption { left: 10px; top: auto; bottom: 44px; max-width: calc(100% - 20px); } }
+
+/* controls */
+.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+input.search { flex: 1 1 260px; min-width: 0; font-family: var(--font-body); font-weight: 400; background: var(--panel); }
+select.pick { font-size: .92rem; background: var(--panel); }
+.count { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+
+/* benchmark sheet */
+.sheet-head { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; justify-content: space-between; }
+.sheet-head h2 { font-family: var(--font-num); font-size: 1.3rem; overflow-wrap: anywhere; }
+.lvl { font: 500 1.9rem/1.2 var(--font-num); font-variant-numeric: tabular-nums; }
+.lvl small { font: 400 .86rem/1.4 var(--font-body); color: var(--muted); display: block; margin-top: 2px; }
+.lvl.none { color: var(--warn); font-size: 1.1rem; }
+.flags { display: grid; gap: 6px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+dl.facts dd.num { font-size: .9rem; }
+dl.facts dd .hint { font-family: var(--font-body); }
+
+/* index: ruled rows, not cards */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 24px; border-top: 2px solid var(--rule); }
+a.stn {
+  display: grid; gap: 1px; align-content: start; text-decoration: none; color: inherit; min-height: 44px;
+  border-bottom: 1px solid var(--line); padding: 9px 8px 10px;
+}
+a.stn:hover, a.stn:focus-visible, a.stn.hot { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--mark); }
+a.stn[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--mark); }
+a.stn .top { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
+a.stn .nm { font: 500 .98rem/1.5 var(--font-num); overflow-wrap: anywhere; }
+a.stn .h { font: 500 .95rem/1.5 var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+a.stn .h.none { color: var(--warn); font-family: var(--font-body); font-size: .82rem; }
+a.stn .own { font-size: .82rem; color: var(--accent); font-weight: 600; }
+a.stn .own.unk { color: var(--warn); }
+a.stn .ids { font-size: .8rem; line-height: 1.6; color: var(--muted); }
+.empty { padding: 18px 2px; }
+
+/* reference */
+.ref { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 20px; }
+.ref .panel p, .ref .panel li { font-size: .93rem; max-width: 70ch; }
+.ref .panel ol, .ref .panel ul { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+.ref .cite { color: var(--muted); font-size: .82rem; }
+.wide { grid-column: 1 / -1; }
+.tbl { overflow-x: auto; }
+.tbl td.l, .tbl td:first-child { font-family: var(--font-body); white-space: normal; min-width: 150px; }
+.notes { font-size: .86rem; color: var(--muted); display: grid; gap: 4px; }
+.notes p { max-width: 90ch; }
+
+/* map markers */
+.leaflet-tooltip.stn-tip { font: 600 .82rem var(--font-body); padding: 3px 9px; border-radius: 0; border: 1px solid #13232a; box-shadow: none; color: #13232a; }
+.origin-ico { width: 14px; height: 14px; background: #13232a; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.45); transform: rotate(45deg); }
+@keyframes pulse { 0% { stroke-opacity: .9; stroke-width: 2; } 100% { stroke-opacity: 0; stroke-width: 22; } }
+.pulse { animation: pulse 1.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+</style>
+<link rel="stylesheet" href="fx.css">
+<script src="fx.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <nav class="site" aria-label="เมนูเว็บไซต์">
+    <span class="brand">เครื่องมืองานวิศวกรรม</span>
+    <a href="./">หน้าแรก</a>
+    <a href="coordinate.html">แปลงพิกัด</a>
+    <a href="wind.html">สถานีลม</a>
+    <a href="tide.html">ระดับน้ำทะเล</a>
+    <a href="benchmark.html" aria-current="page">หมุดระดับ</a>
+    <a href="bathy.html">ความลึกทะเล</a>
+    <a href="boq.html">BOQ</a>
+  </nav>
+
+  <header class="page">
+    <span class="tag">DGPS marks · heights above MSL as published · WGS84 UTM 47N / 48N · <b>planning only</b></span>
+    <h1>หมุดระดับชายฝั่งอ่าวไทย (กรมทรัพยากรธรณี)</h1>
+    <p class="sub">หมุดชุดเดียวจากข้อมูลเปิดของกรมทรัพยากรธรณี 85 หมุดใน 7 จังหวัดชายฝั่งอ่าวไทย เป็นหมุดรังวัดด้วย DGPS ที่เผยแพร่ค่าความสูงจากระดับน้ำทะเลปานกลาง (รทก.) ไม่ใช่โครงข่ายหมุดระดับของทั้งประเทศ ชี้ที่หมายเลขหมุดเพื่อดูตำแหน่งบนแผนที่ กดเพื่อดูค่าระดับ พิกัด หน่วยงานที่ทำหมุด และที่มาของข้อมูล</p>
+  </header>
+
+  <details class="notice" open><summary><b>ใช้เพื่อวางแผนงานสำรวจเท่านั้น</b></summary><p>ค่าในหน้านี้คัดลอกจากข้อมูลเปิดตามที่เผยแพร่ ไม่ใช่ค่ารับรอง งานที่ต้องอ้างอิงค่าระดับให้ใช้หนังสือรับรองค่าหมุดหลักฐานฉบับล่าสุดของหน่วยงานเจ้าของหมุด และตรวจสภาพหมุดในสนามก่อนใช้ทุกครั้ง หมุดอาจชำรุด ถูกย้าย หรือทรุดตัวหลังวันที่สำรวจ ค่าระดับที่แสดงเป็นค่าจากการรังวัด DGPS ของกรมทรัพยากรธรณี สำหรับหมุดที่หน่วยงานอื่นเป็นผู้ทำ ค่านี้อาจต่างจากค่าที่หน่วยงานนั้นเผยแพร่เอง</p></details>
+  <script>/* phones: fold the caution to its first line so the tool is on the first screen; the full text is one tap away */
+(() => { const d = document.querySelector("details.notice"); if (d && matchMedia("(max-width: 640px)").matches) d.open = false; })();</script>
+
+  <div class="layout">
+  <div class="map-box">
+    <div id="map" role="img" aria-label="แผนที่แสดงตำแหน่งหมุดระดับชายฝั่งอ่าวไทย 7 จังหวัด"></div>
+    <div class="legend" aria-hidden="true">
+      <b>หมุดระดับ</b>
+      <span><i style="background:var(--q1)"></i>มีค่าระดับ รทก.</span>
+      <span><i style="background:var(--q3)"></i>มีข้อสังเกตในต้นฉบับ</span>
+      <span><i style="background:var(--q0)"></i>ไม่มีค่าระดับ</span>
+      <span><i class="sq"></i>เกาะหลัก จุดกำเนิดระดับ</span>
+    </div>
+    <div class="map-caption" id="cap"><b>ชายฝั่งอ่าวไทย 7 จังหวัด</b> · <span id="cap-n">–</span> หมุด</div>
+  </div>
+
+  <div class="side">
+    <section class="panel" id="sheet" aria-live="polite" hidden></section>
+
+    <div class="controls">
+      <input class="search" id="q" type="search" placeholder="ค้นหาหมายเลขหมุด หน่วยงาน ตำบล อำเภอ จังหวัด เช่น DMR320, สงขลา" aria-label="ค้นหาหมุดระดับ">
+      <select class="pick" id="pv" aria-label="กรองตามจังหวัด"><option value="">ทุกจังหวัด</option></select>
+      <div class="chips" role="group" aria-label="กรองตามหน่วยงานที่ทำหมุด">
+        <button class="chip" type="button" data-f="all" aria-pressed="true">ทั้งหมด</button>
+        <button class="chip" type="button" data-f="dmr" aria-pressed="false">กรมทรัพยากรธรณี</button>
+        <button class="chip" type="button" data-f="other" aria-pressed="false">หน่วยงานอื่น</button>
+        <button class="chip" type="button" data-f="flag" aria-pressed="false">มีข้อสังเกต</button>
+      </div>
+      <span class="count" id="count"></span>
+      <button class="btn" type="button" id="csv" disabled>ดาวน์โหลด CSV</button>
+    </div>
+
+    <section class="grid" id="grid" aria-label="รายการหมุดระดับ"><p class="empty">กำลังโหลดรายการหมุด…</p></section>
+  </div>
+  </div>
+
+  <div class="notes">
+    <p><b>ขอบเขตข้อมูล:</b> ข้อมูลเปิดที่มีทั้งตำแหน่งและค่าระดับ รทก. และอนุญาตให้เผยแพร่ต่อ พบเพียงชุดเดียว คือหมุดติดตามการเปลี่ยนแปลงชายฝั่งของกรมทรัพยากรธรณี <span id="n-total">–</span> หมุด ใน <span id="n-pv">–</span> จังหวัดชายฝั่งอ่าวไทย โครงข่ายระดับชั้นที่ 1 ของกรมแผนที่ทหารซึ่งครอบคลุมทั้งประเทศไม่มีให้ค้นออนไลน์ ต้องขอจากกรมฯ ตามหัวข้อด้านล่าง</p>
+    <p>หมุดเรียงจากเหนือลงใต้ · ละติจูด/ลองจิจูดคำนวณจากค่า UTM ในต้นฉบับ · แผนที่ © ผู้ร่วมสร้าง OpenStreetMap</p>
+  </div>
+
+  <section class="ref" aria-label="ความรู้อ้างอิงเรื่องพื้นหลักฐานทางดิ่ง">
+    <div class="panel">
+      <h2>พื้นหลักฐานทางดิ่งของไทย</h2>
+      <p>ค่าระดับ “รทก.” (ระดับน้ำทะเลปานกลาง) ของไทยอ้างอิงพื้นหลักฐาน <b>Kolak-1915</b> ซึ่งกำหนดจากการตรวจวัดน้ำขึ้นน้ำลงที่เกาะหลัก จ.ประจวบคีรีขันธ์ ระหว่าง ค.ศ. 1910–1915 (พ.ศ. 2453–2458) สถานีวัดน้ำอยู่ที่ประมาณ <span class="num">11°47′42″N 99°48′58″E</span> <sup>[1]</sup></p>
+      <p>หมุดอ้างอิงที่เกาะหลักตามคู่มือสถานี GLOSS หมายเลข 39: <b>BM A</b> สูง <span class="num">1.4477 m</span> และ <b>BM B</b> สูง <span class="num">1.3846 m</span> เหนือระดับน้ำทะเลปานกลางที่เกาะหลัก <sup>[2]</sup></p>
+      <p>ค่าระดับ รทก. ของโครงข่ายระดับแห่งชาติถ่ายทอดมาจากจุดนี้ด้วยงานระดับ จึงเป็นระดับน้ำทะเลปานกลางของช่วงปีดังกล่าว ณ เกาะหลัก ไม่ใช่ระดับน้ำทะเลเฉลี่ยปัจจุบันของแต่ละพื้นที่</p>
+    </div>
+
+    <div class="panel">
+      <h2>โครงข่ายระดับชั้นที่ 1 ของกรมแผนที่ทหาร</h2>
+      <p>กรมแผนที่ทหาร (RTSD) ถ่ายค่าระดับจากเกาะหลักไปทั่วประเทศด้วยงานระดับชั้นที่ 1 มีหมุดหลัก <span class="num">357</span> หมุด ตามเกณฑ์ FGCC คือความคลาดเคลื่อนบรรจบวงรอบไม่เกิน <span class="num">4 mm√K</span> (K = ความยาววงรอบเป็นกิโลเมตร) และมีหมุดรองมากกว่า <span class="num">1,400</span> หมุดที่โยงเข้ากับโครงข่ายหลัก ตัวเลขทั้งสามนี้เป็นไปตาม [1] เท่านั้น <sup>[1]</sup></p>
+      <p>โครงข่ายหลักปรับแก้แยกเป็นสองส่วน คือด้านเหนือและด้านใต้ของจุดกำเนิด โดยยึดจุดเดียว จึงอาจมีความไม่สอดคล้องของพื้นหลักฐานระหว่างภูมิภาคอยู่บ้าง <sup>[1]</sup></p>
+      <p>รายการหมุดและค่าระดับของโครงข่ายนี้ไม่เปิดให้ค้นออนไลน์ ต้องขอจากกรมแผนที่ทหาร</p>
+    </div>
+
+    <div class="panel">
+      <h2>แบบจำลองยีออยด์ TGM2017</h2>
+      <p>TGM2017 (Thailand Geoid Model 2017) จัดทำโดยกรมแผนที่ทหารช่วง ค.ศ. 2015–2017 จากจุดวัดความโน้มถ่วงภาคพื้นดินมากกว่า 10,000 จุดและการวัดทางอากาศ ความละเอียด 1 ลิปดา ปรับเข้ากับพื้นหลักฐาน Kolak-1915 แล้ว และเปิดให้ใช้ทั่วไปตั้งแต่ ค.ศ. 2018 <sup>[1][3]</sup></p>
+      <p>ใช้แปลงความสูงเหนือทรงรีจาก GNSS เป็นค่าระดับ รทก.: <span class="num">H = h − N</span> (H ค่าระดับ รทก., h ความสูงเหนือทรงรี WGS84, N ความสูงยีออยด์จากแบบจำลอง)</p>
+      <p>ผลทดสอบกับหมุด GNSS/ระดับ 100 จุด ได้ RMS <span class="num">5 cm</span> ค่าเฉลี่ยต่าง <span class="num">+0.011 m</span> และการหาค่าระดับด้วย GNSS ร่วมกับ TGM2017 เทียบได้กับงานระดับชั้นที่ 3 ตามเกณฑ์ FGCC <sup>[1]</sup> จึงไม่ใช้แทนงานระดับชั้นที่ 1–2</p>
+      <p>หน้านี้ไม่แจกไฟล์แบบจำลอง ให้ขอหรือดาวน์โหลดจากกรมแผนที่ทหารโดยตรง รายละเอียดแบบจำลองดูได้ที่ <a href="https://www.isgeoid.polimi.it/Geoid/Asia/Thailand/thailand17_g.html" target="_blank" rel="noopener">International Service for the Geoid</a></p>
+    </div>
+
+    <div class="panel">
+      <h2>รทก. กับระดับอ้างอิงแผนที่เดินเรือ</h2>
+      <p>แผนที่เดินเรือและมาตราน้ำของกรมอุทกศาสตร์ไม่ได้อ้างอิง รทก. แต่อ้างอิง<b>ระดับน้ำลงต่ำสุด (Lowest Low Water, LLW)</b> ซึ่งเป็น chart datum ที่กำหนดเฉพาะแต่ละสถานีวัดน้ำ</p>
+      <p>ระยะจาก LLW ถึงระดับน้ำทะเลปานกลางของสถานี (Z<sub>0</sub>) ต่างกันไปตามพิสัยน้ำของแต่ละพื้นที่ ต้องใช้ค่าของสถานีที่ใกล้งานที่สุดจากมาตราน้ำหรือหนังสือของกรมอุทกศาสตร์ ห้ามนำค่าของสถานีหนึ่งไปใช้กับอีกพื้นที่</p>
+      <p>โดยหลักการ <span class="num">ระดับ (MSL) = ระดับเหนือ LLW − Z<sub>0</sub></span> แต่ระดับน้ำทะเลปานกลางของสถานีคิดจากช่วงปีที่วัดของสถานีนั้น อาจไม่เท่ากับ รทก. (Kolak-1915) ที่ถ่ายมาทางบก งานที่ต้องเชื่อมค่าความลึกกับค่าระดับบนบกจึงควรโยงระดับจากหมุดของสถานีวัดน้ำถึงหมุด รทก. โดยตรง</p>
+      <p>ดูสถานีวัดน้ำและระดับน้ำได้ที่หน้า <a href="tide.html">ระดับน้ำทะเล</a></p>
+    </div>
+
+    <div class="panel">
+      <h2>ขอค่าหมุดระดับจากกรมแผนที่ทหาร</h2>
+      <ol>
+        <li>กำหนดพื้นที่งาน แล้วระบุหมุดที่ต้องการ: หมายเลขหมุด (ถ้าทราบ) หรือชื่อเส้นทาง/อำเภอ/ระวางแผนที่ 1:50,000 ที่ครอบคลุมพื้นที่</li>
+        <li>ทำหนังสือจากหน่วยงานหรือบริษัทถึงเจ้ากรมแผนที่ทหาร แจ้งวัตถุประสงค์ รายการหมุด และผู้ประสานงาน</li>
+        <li>ขอให้ครบ: ค่าระดับ รทก. ชั้นงาน ปีที่ปรับแก้ และหมายพยาน (แผ่นบรรยายที่ตั้งหมุด) ของแต่ละหมุด</li>
+        <li>ขออย่างน้อยสองหมุดต่อพื้นที่ แล้วเดินระดับตรวจสอบระหว่างหมุดก่อนใช้ เพื่อยืนยันว่าหมุดไม่ทรุดหรือถูกรบกวน</li>
+      </ol>
+      <p class="hint">แบบฟอร์ม ช่องทางยื่น ระยะเวลา และค่าธรรมเนียม ให้ยืนยันกับกรมแผนที่ทหารก่อนยื่น: <a href="https://www.rtsd.mi.th/" target="_blank" rel="noopener">rtsd.mi.th</a> (วันที่จัดทำหน้านี้เข้าเว็บไซต์กรมฯ ไม่ได้ จึงยังไม่ได้ตรวจขั้นตอนกับประกาศฉบับล่าสุด)</p>
+    </div>
+
+    <div class="panel">
+      <h2>ชุดข้อมูลหมุดอื่นที่ตรวจแล้ว</h2>
+      <ul>
+        <li><b>กรมทางหลวง</b> “ข้อมูลพิกัดหมุดหลักฐาน” <span class="num">1,250</span> หมุด GPS ตามสายทาง มีเฉพาะละติจูด/ลองจิจูด <b>ไม่มีค่าระดับ</b> และบัญชีข้อมูลไม่ระบุสัญญาอนุญาต จึงไม่ได้คัดลอกมา: <a href="https://datagov.mot.go.th/dataset/gps" target="_blank" rel="noopener">datagov.mot.go.th/dataset/gps</a></li>
+        <li><b>กรมที่ดิน</b> “รายการหมุดดาวเทียม” (RTK GNSS Network) เป็นหมุดทางราบสำหรับงานรังวัดที่ดิน: <a href="https://data.go.th/dataset/rtkgnss" target="_blank" rel="noopener">data.go.th/dataset/rtkgnss</a></li>
+        <li><b>กรมทรัพยากรทางทะเลและชายฝั่ง</b> ชั้นข้อมูล “หมุดหลักฐานชายฝั่งทะเล” ในระบบแผนที่ทางทะเล เป็นชุดเดียวกับของกรมทรัพยากรธรณีที่แสดงในหน้านี้: <a href="https://marinemap.dmcr.go.th/" target="_blank" rel="noopener">marinemap.dmcr.go.th</a></li>
+        <li>กรมชลประทาน กรมโยธาธิการและผังเมือง กรมเจ้าท่า และกรุงเทพมหานคร มีหมุดระดับของตนเอง แต่ค้นในบัญชีข้อมูลภาครัฐ (gdcatalog.go.th) เมื่อ 2 ธ.ค. 2569 ไม่พบชุดข้อมูลเปิด ต้องขอจากหน่วยงานโดยตรง</li>
+      </ul>
+    </div>
+
+    <div class="panel wide">
+      <h2>ที่มาของข้อมูล</h2>
+      <div class="tbl scroll-cue">
+      <table>
+        <thead><tr><th>ชุดข้อมูล</th><th class="l">ผู้เผยแพร่</th><th class="l">สัญญาอนุญาต</th><th>จำนวน</th><th>วันที่คัดลอก</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://data.dmr.go.th/dataset/dgps" target="_blank" rel="noopener">หมุดหลักฐาน (BM_Created_DMR)</a><br><span class="hint">ไฟล์ data_04030107_bm_created_dmr.csv · ต้นทางแก้ไขล่าสุด 29 ม.ค. 2567</span></td><td class="l">กรมทรัพยากรธรณี<br>กองธรณีวิทยาสิ่งแวดล้อม</td><td class="l">Creative Commons Attributions<br>(ตามบัญชีข้อมูล)</td><td id="src-n">–</td><td id="src-d">–</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>ชุดข้อมูลนี้ได้จากการรังวัดค่าพิกัดดาวเทียมแบบสัมพัทธ์ (DGPS) บัญชีข้อมูลระบุช่วงปี พ.ศ. 2551–2564 แต่ในไฟล์มีวันที่สำรวจถึง ก.พ. 2565 (ช่องปีที่สำรวจมีถึง 2566) พจนานุกรมข้อมูลระบุพิกัดเป็น UTM บนพื้นหลักฐาน WGS 84 และค่าระดับเป็น “ความสูงจากระดับน้ำทะเลปานกลาง (เมตร)” โดย<b>ไม่ระบุชั้นงาน ความคลาดเคลื่อน หรือวิธีที่ใช้แปลงเป็นค่าระดับ</b> ทศนิยมแสดงตามต้นฉบับ ไม่ได้บอกความละเอียดถูกต้องของค่า บัญชีข้อมูลของต้นทางระบุความถูกต้องเชิงตำแหน่งไว้เองว่า “ความถูกต้องยึดโยงค่าพิกัดดาวเทียม ค่าความคลาดเคลื่อนระดับมิลลิเมตร” ซึ่งเป็นข้อความของบัญชีข้อมูล หน้านี้ไม่ได้ตรวจยืนยัน และไม่ได้กล่าวถึงค่าระดับ</p>
+      <p>สิ่งที่หน้านี้ทำกับข้อมูล: คำนวณละติจูด/ลองจิจูดจาก UTM โซน 47N ตัดช่องว่างหน้าหลังข้อความ และตรวจเทียบกับไฟล์ shapefile ของชุดเดียวกัน หมุดที่ต้นฉบับขัดแย้งกันเองแสดงเป็น “มีข้อสังเกต” ไม่ได้แก้ค่าใด ในไฟล์ shapefile มี 3 ระเบียนที่ไม่มีตำแหน่งจุด (DMR119, DMR500, DMR501) หน้านี้ใช้ค่า UTM จากตาราง CSV สำหรับหมุดทั้งสามนี้</p>
+      <p class="cite">[1] Dumrongchai, P. &amp; Duangdee, N. (2019). Evaluation of TGM2017 for Height System Using GNSS/Leveling Data in Thailand. <i>ITJEMAST</i> 10(10). <a href="https://tuengr.com/V10A/10A10N.pdf" target="_blank" rel="noopener">tuengr.com/V10A/10A10N.pdf</a><br>
+      [2] GLOSS Station Handbook, station 39 Ko Lak (ปรับปรุง 11 ธ.ค. 2002), British Oceanographic Data Centre. <a href="https://www.bodc.ac.uk/resources/inventories/gloss_handbook/stations/39/" target="_blank" rel="noopener">bodc.ac.uk</a><br>
+      [3] International Service for the Geoid, Thailand (TGM2017). <a href="https://www.isgeoid.polimi.it/Geoid/Asia/Thailand/thailand17_g.html" target="_blank" rel="noopener">isgeoid.polimi.it</a></p>
+    </div>
+  </section>
+
+  <footer class="site"><p>ค่าระดับและพิกัดคัดลอกจากข้อมูลเปิดของหน่วยงานรัฐ ใช้ประกอบการวางแผน หนังสือรับรองของหน่วยงานเจ้าของหมุดเป็นค่าที่ใช้อ้างอิง</p><p><a href="./">หน้าแรก</a></p></footer>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const BOUNDS = [[5.4, 97.2], [20.6, 105.8]];
+  const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isoTh = s => { if (!s) return "–"; const [y, m, d] = s.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y + 543}`; };
+  // DATE_SUR is published as day/month/Buddhist year
+  const surTh = s => { const p = (s || "").split("/").map(Number); return p.length === 3 && p[1] >= 1 && p[1] <= 12 ? `${p[0]} ${MONTHS[p[1] - 1]} ${p[2]}` : (s || "–"); };
+
+  // ------------------------------------------------ geodesy (same series as coordinate.html, WGS84 only)
+  const WGS84 = [6378137.0, 1 / 298.257223563], K0 = 0.9996, FE = 500000;
+  const rad = d => d * Math.PI / 180;
+  function llToUtm(lat, lon, z) {
+    const [a, f] = WGS84, n = f / (2 - f);
+    const A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64);
+    const al = [n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16, 13 * n * n / 48 - 3 * n ** 3 / 5, 61 * n ** 3 / 240];
+    const phi = rad(lat), dl = rad(lon - (z * 6 - 183));
+    const c = 2 * Math.sqrt(n) / (1 + n);
+    const t = Math.sinh(Math.atanh(Math.sin(phi)) - c * Math.atanh(c * Math.sin(phi)));
+    const xi = Math.atan2(t, Math.cos(dl)), eta = Math.atanh(Math.sin(dl) / Math.sqrt(1 + t * t));
+    let e = eta, nn = xi;
+    al.forEach((v, i) => { const j = 2 * (i + 1); e += v * Math.cos(j * xi) * Math.sinh(j * eta); nn += v * Math.sin(j * xi) * Math.cosh(j * eta); });
+    return [FE + K0 * A * e, K0 * A * nn];
+  }
+  const zoneOf = lon => Math.floor((lon + 180) / 6) + 1;
+  function dms(v, pos, neg) {
+    let s = Math.round(Math.abs(v) * 36000) / 10;
+    const D = Math.floor(s / 3600); s -= D * 3600;
+    const M = Math.floor(s / 60); s -= M * 60;
+    return `${D}°${String(M).padStart(2, "0")}′${s.toFixed(1).padStart(4, "0")}″${v >= 0 ? pos : neg}`;
+  }
+
+  // ------------------------------------------------ data model
+  const DMR = "กรมทรัพยากรธรณี";
+  const NO_OWNER = new Set(["", "ไม่มีข้อมูล", "หมุดหัวน็อตไม่มี"]);   // BM_Owner values that do not name an agency
+  function notes(m) {
+    const out = [];
+    if (m.flags.includes("noh")) out.push("ต้นฉบับไม่มีค่าระดับของหมุดนี้");
+    if (m.unk) out.push(`ต้นฉบับไม่ระบุหน่วยงานที่ทำหมุด ช่อง BM_Owner มีข้อความว่า “${m.own || "ว่าง"}”`);
+    if (m.flags.includes("year")) out.push(`วันที่สำรวจ (${m.date}) กับปีที่สำรวจ (${m.yr}) ในต้นฉบับไม่ตรงกัน`);
+    if (m.flags.includes("geom")) out.push(`ตำแหน่งจุดในไฟล์ shapefile ของชุดเดียวกันต่างจากค่า UTM ในตารางราว ${m.gd} m หน้านี้ใช้ค่าในตาราง CSV`);
+    return out;
+  }
+  const kind = m => m.h === "" ? "q0" : m.warn ? "q3" : "q1";
+
+  // ------------------------------------------------ map
+  const map = L.map("map", { zoomSnap: 0.25, scrollWheelZoom: false, attributionControl: true });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+  }).addTo(map);
+  map.fitBounds(BOUNDS, { padding: [10, 10] });
+  L.control.scale({ imperial: false }).addTo(map);
+
+  // datum origin: tide-gauge position at Ko Lak as given in reference [1] (not the position of BM A)
+  L.marker([11 + 47 / 60 + 42 / 3600, 99 + 48 / 60 + 58 / 3600], {
+    icon: L.divIcon({ className: "", html: '<div class="origin-ico"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }), keyboard: false,
+  }).addTo(map).bindTooltip("เกาะหลัก · จุดกำเนิดระดับ รทก. (ตำแหน่งสถานีวัดน้ำ)", { className: "stn-tip", direction: "top", offset: [0, -8] });
+
+  let MARKS = [], META = {}, SHOWN = [], markers = new Map(), ring = null, flyTimer = null, homeTimer = null, current = null, pinned = null;
+  const byId = id => MARKS.find(m => m.id === id);
+  const rowOf = id => document.querySelector(`a.stn[data-id="${CSS.escape(id)}"]`);
+
+  function caption(m) {
+    $("cap").innerHTML = m
+      ? `<b>${esc(m.id)}</b> · ${m.h !== "" ? esc(m.h) + " m MSL" : "ไม่มีค่าระดับ"} · ${m.lat.toFixed(5)} N, ${m.lon.toFixed(5)} E`
+      : `<b>ชายฝั่งอ่าวไทย 7 จังหวัด</b> · ${MARKS.length} หมุด`;
+  }
+  function show(m, zoom) {
+    current = m.id;
+    markers.forEach((mk, id) => mk.setStyle({ radius: id === m.id ? 10 : 5 }));
+    if (ring) ring.remove();
+    ring = L.circleMarker([m.lat, m.lon], { radius: 10, color: css("--mark"), weight: 2, fill: false, className: "pulse", interactive: false }).addTo(map);
+    map.flyTo([m.lat, m.lon], Math.max(zoom, pinned === m.id ? map.getZoom() : 0), { duration: reduce ? 0 : 1.1 });
+    caption(m);
+  }
+  function home() {
+    if (pinned) { const m = byId(pinned); if (m && current !== m.id) show(m, 13); return; }
+    current = null;
+    if (ring) { ring.remove(); ring = null; }
+    markers.forEach(mk => mk.setStyle({ radius: 6 }));
+    caption(null);
+    map.flyToBounds(BOUNDS, { padding: [10, 10], duration: reduce ? 0 : 0.9 });
+  }
+  function hover(m) {
+    clearTimeout(homeTimer);
+    if (current === m.id) return;
+    clearTimeout(flyTimer);
+    flyTimer = setTimeout(() => show(m, 12), 110);
+  }
+  function leave() {
+    clearTimeout(flyTimer); clearTimeout(homeTimer);
+    homeTimer = setTimeout(home, 450);
+  }
+
+  // ------------------------------------------------ benchmark sheet
+  function sheet(m) {
+    const el = $("sheet");
+    if (!m) { el.hidden = true; el.innerHTML = ""; return; }
+    const zNat = zoneOf(m.lon), zPub = parseInt(m.z, 10);
+    const [e2, n2] = llToUtm(m.lat, m.lon, zNat);
+    const nt = notes(m);
+    const place = [m.tb && "ต." + m.tb, m.am && "อ." + m.am, m.pv && "จ." + m.pv].filter(Boolean).join(" ");
+    el.innerHTML = `
+      <div class="sheet-head">
+        <div><span class="tag">Benchmark</span><h2>${esc(m.id)}</h2></div>
+        <div class="lvl${m.h === "" ? " none" : ""}">${m.h !== "" ? `${esc(m.h)} m<small>เหนือระดับน้ำทะเลปานกลาง (MSL) ตามต้นฉบับ</small>` : "ไม่มีค่าระดับในต้นฉบับ"}</div>
+      </div>
+      ${nt.length ? `<div class="flags">${nt.map(t => `<p class="notice">${esc(t)}</p>`).join("")}</div>` : ""}
+      <dl class="facts">
+        <dt>หน่วยงานที่ทำหมุด</dt><dd>${m.unk ? "ไม่ระบุในต้นฉบับ" : esc(m.own)}</dd>
+        <dt>ที่ตั้ง</dt><dd>${esc(place) || "–"}</dd>
+        <dt>ละติจูด / ลองจิจูด</dt><dd class="num">${m.lat.toFixed(6)}, ${m.lon.toFixed(6)}<br>${dms(m.lat, "N", "S")} ${dms(m.lon, "E", "W")}<br><span class="hint">WGS84 · คำนวณจาก UTM ในต้นฉบับ</span></dd>
+        <dt>UTM ${zPub}N</dt><dd class="num">E ${esc(m.e)}<br>N ${esc(m.n)}<br><span class="hint">WGS84 · ตามต้นฉบับ${zNat !== zPub ? " (ต้นฉบับให้เป็นโซน " + zPub + " แม้หมุดอยู่ในโซน " + zNat + ")" : ""}</span></dd>
+        ${zNat !== zPub ? `<dt>UTM ${zNat}N</dt><dd class="num">E ${e2.toFixed(2)}<br>N ${n2.toFixed(2)}<br><span class="hint">WGS84 · คำนวณจากละติจูด/ลองจิจูด (±0.01 m)</span></dd>` : ""}
+        <dt>ค่าระดับ</dt><dd>${m.h !== "" ? `<span class="num">${esc(m.h)} m</span> เหนือระดับน้ำทะเลปานกลาง` : "ไม่มีในต้นฉบับ"}<br><span class="hint">ต้นฉบับไม่ระบุชั้นงาน ความคลาดเคลื่อน หรือวิธีแปลงค่าระดับ · สำรวจด้วย DGPS</span></dd>
+        <dt>วันที่สำรวจ</dt><dd>${esc(surTh(m.date))}${m.flags.includes("year") ? ` <span class="hint">(ช่องปีระบุ ${esc(m.yr)})</span>` : ""}</dd>
+        <dt>ที่มา</dt><dd><a href="${esc(META.page)}" target="_blank" rel="noopener">${esc(META.publisher)}</a> · ${esc(META.licence)}<br><span class="hint">คัดลอกเมื่อ ${isoTh(META.copied)}</span></dd>
+      </dl>
+      <div class="acts">
+        <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${m.lat.toFixed(6)},${m.lon.toFixed(6)}" target="_blank" rel="noopener">เปิดใน Google Maps</a>
+        <button class="btn" type="button" id="copy">คัดลอกค่า</button>
+        <button class="btn" type="button" id="unpin">ปิด</button>
+      </div>`;
+    el.hidden = false;
+    $("unpin").addEventListener("click", () => pin(null));
+    $("copy").addEventListener("click", async ev => {
+      const line = [m.id, m.h !== "" ? m.h + " m MSL" : "no elevation", `UTM ${zPub}N E ${m.e} N ${m.n} (WGS84)`, `${m.lat.toFixed(6)}, ${m.lon.toFixed(6)}`,
+        m.unk ? "owner not stated" : m.own, "survey " + m.date, `source: ${META.publisher} ${META.page} (copied ${META.copied}), planning only`].join(" | ");
+      try { await navigator.clipboard.writeText(line); ev.target.textContent = "คัดลอกแล้ว"; } catch (e) { ev.target.textContent = "คัดลอกไม่ได้"; }
+      setTimeout(() => { ev.target.textContent = "คัดลอกค่า"; }, 1600);
+    });
+    if (window.FX) FX.enter(el);
+  }
+  function pin(id, scroll) {
+    pinned = id;
+    document.querySelectorAll("a.stn[aria-current]").forEach(a => a.removeAttribute("aria-current"));
+    const m = id ? byId(id) : null;
+    sheet(m);
+    history.replaceState(null, "", m ? "#bm=" + encodeURIComponent(m.id) : location.pathname + location.search);
+    if (!m) { current = "x"; home(); return; }
+    const row = rowOf(m.id); if (row) row.setAttribute("aria-current", "true");
+    clearTimeout(flyTimer); clearTimeout(homeTimer);
+    current = null; show(m, 13);
+    if (scroll) $("sheet").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+  }
+
+  // ------------------------------------------------ index
+  let filter = "all";
+  function card(m) {
+    const a = document.createElement("a");
+    a.className = "stn"; a.href = "#bm=" + encodeURIComponent(m.id); a.dataset.id = m.id;
+    if (pinned === m.id) a.setAttribute("aria-current", "true");
+    a.innerHTML = `<span class="top"><span class="nm">${esc(m.id)}</span><span class="h${m.h === "" ? " none" : ""}">${m.h !== "" ? esc(m.h) + " m" : "ไม่มีค่าระดับ"}</span></span>
+      <span class="own${m.unk ? " unk" : ""}">${m.unk ? "ไม่ระบุหน่วยงานที่ทำหมุด" : esc(m.own)}${m.warn && !m.unk ? " · มีข้อสังเกต" : ""}</span>
+      <span class="ids">${esc([m.tb && "ต." + m.tb, m.am && "อ." + m.am, m.pv && "จ." + m.pv].filter(Boolean).join(" "))} · สำรวจ ${esc(surTh(m.date))}</span>`;
+    a.addEventListener("mouseenter", () => hover(m));
+    a.addEventListener("focus", () => hover(m));
+    a.addEventListener("mouseleave", leave);
+    a.addEventListener("blur", leave);
+    a.addEventListener("click", ev => { ev.preventDefault(); pin(m.id, true); });
+    return a;
+  }
+  function match(m, q, pv) {
+    if (pv && m.pv !== pv) return false;
+    if (filter === "dmr" && m.own !== DMR) return false;
+    if (filter === "other" && (m.own === DMR || m.unk)) return false;
+    if (filter === "flag" && !m.warn) return false;
+    return !q || m.key.includes(q);
+  }
+  function render() {
+    const q = $("q").value.trim().toLowerCase(), pv = $("pv").value;
+    SHOWN = MARKS.filter(m => match(m, q, pv));
+    const g = $("grid"); g.innerHTML = "";
+    SHOWN.forEach(m => g.appendChild(card(m)));
+    if (!SHOWN.length) g.innerHTML = `<p class="empty">ไม่พบหมุดที่ตรงกับเงื่อนไข${q ? ` “${esc(q)}”` : ""} ลองค้นด้วยหมายเลขหมุด ชื่อตำบล หรือเปลี่ยนตัวกรอง</p>`;
+    $("count").textContent = `${SHOWN.length} จาก ${MARKS.length} หมุด`;
+    $("csv").disabled = !SHOWN.length;
+    const shown = new Set(SHOWN.map(m => m.id));
+    markers.forEach((mk, id) => mk.setStyle({ opacity: shown.has(id) ? 1 : 0.15, fillOpacity: shown.has(id) ? 0.95 : 0.12 }));
+    if (window.FX) FX.enter(g);
+  }
+  document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+    filter = b.dataset.f; document.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", String(x === b))); render();
+  }));
+  $("q").addEventListener("input", render);
+  $("pv").addEventListener("change", render);
+
+  // CSV of the rows on screen, values as published, with the source line on every row
+  $("csv").addEventListener("click", () => {
+    const cell = v => `"${String(v).replace(/"/g, '""')}"`;
+    const head = ["BM_NO", "Owner_as_published", "Height_MSL_m", "UTM_E", "UTM_N", "UTM_zone", "Datum", "Lat_computed", "Lon_computed", "Date_survey_BE", "Year_survey_BE", "Tambon", "District", "Province", "Notes", "Source"];
+    const src = `${META.publisher} ${META.page} (${META.licence}; copied ${META.copied}); planning only`;
+    const rows = SHOWN.map(m => [m.id, m.own, m.h, m.e, m.n, m.z, "WGS84", m.lat.toFixed(7), m.lon.toFixed(7), m.date, m.yr, m.tb, m.am, m.pv, notes(m).join(" / "), src]);
+    const blob = new Blob(["﻿" + [head, ...rows].map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "benchmarks-msl-th.csv";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+
+  // ------------------------------------------------ load
+  fetch("data/bm-dmr.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+    META = d;
+    MARKS = d.marks.map(m => {
+      const unk = NO_OWNER.has(m.own);
+      return { ...m, unk, warn: unk || m.flags.length > 0, key: [m.id, m.own, m.tb, m.am, m.pv].join(" ").toLowerCase() };
+    }).sort((a, b) => b.lat - a.lat);
+    const pvs = [...new Set(MARKS.map(m => m.pv))].sort((a, b) => a.localeCompare(b, "th"));
+    pvs.forEach(p => { const o = document.createElement("option"); o.value = p; o.textContent = `${p} (${MARKS.filter(m => m.pv === p).length})`; $("pv").appendChild(o); });
+    $("cap-n").textContent = MARKS.length; $("n-total").textContent = MARKS.length; $("n-pv").textContent = pvs.length;
+    $("src-n").textContent = MARKS.length + " หมุด"; $("src-d").textContent = isoTh(d.copied);
+    MARKS.forEach(m => {
+      const mk = L.circleMarker([m.lat, m.lon], { radius: 6, color: "#ffffff", weight: 1.5, fillColor: css("--" + kind(m)), fillOpacity: 0.95 })
+        .addTo(map).bindTooltip(`${m.id}${m.h !== "" ? " · " + m.h + " m" : ""}`, { className: "stn-tip", direction: "top", offset: [0, -6] });
+      mk.on("mouseover", () => { const el = rowOf(m.id); if (el) el.classList.add("hot"); });
+      mk.on("mouseout", () => { const el = rowOf(m.id); if (el) el.classList.remove("hot"); });
+      mk.on("click", () => pin(m.id, true));
+      markers.set(m.id, mk);
+    });
+    render();
+    const h = /^#bm=(.+)$/.exec(location.hash);
+    if (h) { const m = byId(decodeURIComponent(h[1])); if (m) pin(m.id); }
+  }).catch(() => { $("grid").innerHTML = '<p class="empty err" role="alert">โหลดรายการหมุดไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง</p>'; });
+})();
+</script>
+</body>
+</html>

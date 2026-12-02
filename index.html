@@ -3,137 +3,127 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="เครื่องมือออนไลน์สำหรับงานสำรวจและวิศวกรรม: แปลงพิกัด Indian 1975 กับ WGS84 และข้อมูลลมสนามบิน">
+<meta name="description" content="เครื่องมือออนไลน์สำหรับงานสำรวจและวิศวกรรม: แปลงพิกัด Indian 1975 กับ WGS84 ข้อมูลลม สถานีวัดระดับน้ำทะเล หมุดระดับ ความลึกทะเล และเครื่องมือ BOQ">
 <title>เครื่องมืองานวิศวกรรม</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="site.css">
 <style>
-/* Layout: short welcome header on a survey-grid ground, then one card per tool, then a note on how the tools treat data. */
-:root {
-  --bg: #f3f5f4;
-  --panel: #ffffff;
-  --ink: #17262b;
-  --muted: #5b6b70;
-  --line: #d5dddc;
-  --grid: #e1e8e7;
-  --accent: #0e6b74;
-  --accent-soft: #e0efef;
-  --accent-ink: #ffffff;
-  --c3: #4a9ca2;
-  --font-body: "IBM Plex Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
-  --font-num: "IBM Plex Mono", Consolas, "Courier New", monospace;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #111a1c; --panel: #192427; --ink: #e3ecec; --muted: #93a6a9; --line: #2c3c40; --grid: #1c2a2c;
-    --accent: #4fb8c1; --accent-soft: #1d3a3e; --accent-ink: #0c1a1c; --c3: #4c9aa0;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #111a1c; --panel: #192427; --ink: #e3ecec; --muted: #93a6a9; --line: #2c3c40; --grid: #1c2a2c;
-  --accent: #4fb8c1; --accent-soft: #1d3a3e; --accent-ink: #0c1a1c; --c3: #4c9aa0;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
+/* Layout: title and a facts block on a survey grid, then the tools as a numbered index (text left, a real figure right), then two notes. */
 body {
-  margin: 0; color: var(--ink);
-  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
-  background-color: var(--bg);
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 40px 40px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 20px 56px;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
-.wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 32px; }
-h1, h2 { margin: 0; text-wrap: balance; line-height: 1.25; }
-p { margin: 0; }
-nav.site { display: flex; gap: 6px; flex-wrap: wrap; font-size: .92rem; }
-nav.site a { color: var(--accent); text-decoration: none; padding: 3px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--panel); }
-nav.site a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1040px; gap: 40px; }
 
-.hero { display: grid; gap: 12px; padding-block: 28px 4px; }
-.coord-tag { font: 500 .82rem var(--font-num); color: var(--muted); letter-spacing: .04em; }
-.hero h1 { font-size: clamp(2rem, 5.5vw, 3rem); font-weight: 700; }
-.hero p { color: var(--muted); max-width: 60ch; font-size: 1.05rem; }
+.hero { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 24px 48px; align-items: end; padding-top: 28px; }
+.hero h1 { font-size: clamp(2rem, 1.2rem + 3.6vw, 3.1rem); font-weight: 700; line-height: 1.3; margin-top: 4px; }
+.hero p { color: var(--muted); max-width: 46ch; text-wrap: pretty; font-size: 1.05rem; margin-top: 10px; }
+.block { margin: 0; display: grid; grid-template-columns: 1fr auto; background: var(--panel); border: 1px solid var(--rule); font-size: .88rem; }
+.block dt, .block dd { margin: 0; padding: 6px 12px; border-top: 1px solid var(--line); }
+.block dt { color: var(--muted); }
+.block dd { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; border-left: 1px solid var(--line); }
+.block dt:first-of-type, .block dd:first-of-type { border-top: 0; }
+@media (max-width: 760px) { .hero { grid-template-columns: minmax(0, 1fr); padding-top: 16px; } }
 
-.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 18px; }
+.tools { display: grid; background: var(--panel); border-top: 2px solid var(--rule); border-bottom: 1px solid var(--rule); }
 a.tool {
-  display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px;
-  color: inherit; text-decoration: none; background: var(--panel);
-  border: 1.5px solid var(--line); border-radius: 12px; padding: 22px;
-  transition: border-color .15s, transform .15s;
+  display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) minmax(0, 280px); gap: 8px 24px; align-items: start;
+  color: inherit; text-decoration: none; padding: 26px 20px 26px 16px; border-top: 1px solid var(--rule);
 }
-a.tool:hover { border-color: var(--accent); transform: translateY(-2px); }
-a.tool svg { width: 64px; height: 64px; display: block; }
-a.tool h2 { font-size: 1.3rem; font-weight: 600; }
-a.tool p { color: var(--muted); }
-a.tool ul { margin: 0; padding-left: 1.1rem; color: var(--muted); font-size: .92rem; display: grid; gap: 2px; }
-a.tool .go { color: var(--accent); font-weight: 600; }
+a.tool:first-child { border-top: 0; }
+a.tool:hover { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
+a.tool:focus-visible { outline-offset: -3px; }
+a.tool .no { font: 500 1rem/2.1 var(--font-num); color: var(--muted); }
+a.tool h2 { font-size: 1.4rem; line-height: 1.4; }
+a.tool .body { display: grid; gap: 10px; }
+a.tool p { max-width: 56ch; }
+a.tool ul { list-style: none; margin: 0; padding: 0; color: var(--muted); font-size: .92rem; columns: 2 16rem; column-gap: 28px; }
+a.tool li { padding: 4px 0 4px 1.1rem; border-top: 1px solid var(--line); break-inside: avoid; position: relative; }
+a.tool li::before { content: "–"; position: absolute; left: 0; }
+a.tool .go { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; min-height: 28px; }
+a.tool:hover .go { text-decoration-thickness: 2px; }
+a.tool figure { margin: 0; display: grid; gap: 6px; justify-items: start; }
+a.tool figure svg { width: 100%; height: auto; display: block; }
+a.tool figure svg.rose { max-width: 230px; }
+a.tool figure text { font-family: var(--font-num); }
+a.tool figcaption { font-size: .8rem; color: var(--muted); line-height: 1.6; }
+@media (max-width: 760px) {
+  a.tool { grid-template-columns: 2.4rem minmax(0, 1fr); padding: 20px 12px 22px 10px; }
+  a.tool figure { grid-column: 2; margin-top: 6px; }
+  a.tool h2 { font-size: 1.22rem; }
+}
 
-.note { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; display: grid; gap: 6px; font-size: .93rem; color: var(--muted); }
-.note b { color: var(--ink); font-weight: 600; }
-footer { color: var(--muted); font-size: .85rem; }
-footer a { color: var(--accent); }
-@media (prefers-reduced-motion: reduce) { a.tool { transition: none; } a.tool:hover { transform: none; } }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px 48px; font-size: .93rem; color: var(--muted); }
+.notes p { border-top: 1px solid var(--rule); padding-top: 10px; max-width: 60ch; }
+.notes b { display: block; color: var(--ink); font-weight: 600; }
 </style>
 <link rel="stylesheet" href="fx.css">
-<script src="fx.js" defer></script>
 </head>
-<body data-fx="wind">
+<body>
 <div class="wrap">
   <nav class="site" aria-label="เมนูเว็บไซต์">
+    <span class="brand">เครื่องมืองานวิศวกรรม</span>
     <a href="./" aria-current="page">หน้าแรก</a>
     <a href="coordinate.html">แปลงพิกัด</a>
     <a href="wind.html">สถานีลม</a>
+    <a href="tide.html">ระดับน้ำทะเล</a>
+    <a href="benchmark.html">หมุดระดับ</a>
+    <a href="bathy.html">ความลึกทะเล</a>
+    <a href="boq.html">BOQ</a>
   </nav>
 
-  <header class="hero">
-    <span class="coord-tag">UTM 47N · 48N · WGS84 · Indian 1975</span>
-    <h1>เครื่องมืองานวิศวกรรม</h1>
-    <p>เครื่องมือเล็กๆ สำหรับงานสำรวจและออกแบบในประเทศไทย เปิดใช้ได้ทันทีบนคอมพิวเตอร์และมือถือ ไม่ต้องติดตั้งโปรแกรม</p>
+  <header class="page hero">
+    <div>
+      <span class="tag">UTM 47N · 48N — WGS84 — Indian 1975</span>
+      <h1>เครื่องมืองานวิศวกรรม</h1>
+      <p>เครื่องมือเล็กๆ สำหรับงานสำรวจและออกแบบในประเทศไทย เปิดใช้ได้ทันทีบนคอมพิวเตอร์และมือถือ ไม่ต้องติดตั้งโปรแกรม</p>
+    </div>
+    <dl class="block">
+      <dt>เครื่องมือ</dt><dd>6</dd>
+      <dt>สถานีตรวจอากาศ</dt><dd>125</dd>
+      <dt>ข้อมูลลมรายชั่วโมงตั้งแต่ปี</dt><dd>2543</dd>
+      <dt>อัปเดตล่าสุด</dt><dd>2 ธ.ค. 2569</dd>
+    </dl>
   </header>
 
   <section class="tools" aria-label="เครื่องมือ">
     <a class="tool" href="coordinate.html">
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <rect x="4" y="4" width="56" height="56" rx="8" fill="var(--accent-soft)"/>
-        <path d="M14 22h36M14 32h36M14 42h36M22 14v36M32 14v36M42 14v36" stroke="var(--line)" stroke-width="1.5"/>
-        <circle cx="26" cy="38" r="4" fill="none" stroke="var(--muted)" stroke-width="2"/>
-        <circle cx="38" cy="26" r="4" fill="var(--accent)"/>
-        <path d="M29 35l6-6" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3 2"/>
-      </svg>
-      <h2>แปลงพิกัด Indian 1975 ↔ WGS84</h2>
-      <div>
+      <span class="no" aria-hidden="true">01</span>
+      <div class="body">
+        <h2>แปลงพิกัด Indian 1975 ↔ WGS84</h2>
         <p>แปลงค่า N, E ของระบบ UTM ระหว่างพิกัดกรมที่ดินกับพิกัด GPS</p>
         <ul>
           <li>โซน 47 และ 48 พร้อมเตือนเมื่อเลือกโซนผิด</li>
           <li>วางรายการหมุดจาก Excel แปลงทีละหลายจุด</li>
           <li>เปิดจุดใน Google Maps ได้</li>
         </ul>
+        <span class="go">เปิดเครื่องมือ →</span>
       </div>
-      <span class="go">เปิดเครื่องมือ →</span>
+      <figure>
+        <svg viewBox="0 0 300 96" role="img" aria-label="โซน UTM 47N ครอบคลุมลองจิจูด 96 ถึง 102 องศาตะวันออก โซน 48N ครอบคลุม 102 ถึง 108 องศาตะวันออก">
+          <rect x="10" y="22" width="140" height="36" fill="var(--z47)" stroke="var(--ink)"/>
+          <rect x="150" y="22" width="140" height="36" fill="var(--z48)" stroke="var(--ink)"/>
+          <path d="M80 14V66M220 14V66" stroke="var(--ink)" stroke-dasharray="3 3"/>
+          <text x="45" y="45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--ink)">47N</text>
+          <text x="255" y="45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--ink)">48N</text>
+          <text x="80" y="10" text-anchor="middle" font-size="10.5" fill="var(--muted)">CM 99°E</text>
+          <text x="220" y="10" text-anchor="middle" font-size="10.5" fill="var(--muted)">CM 105°E</text>
+          <path d="M10 58v6M150 58v6M290 58v6" stroke="var(--ink)"/>
+          <text x="10" y="78" font-size="11" fill="var(--muted)">96°E</text>
+          <text x="150" y="78" text-anchor="middle" font-size="11" fill="var(--muted)">102°E</text>
+          <text x="290" y="78" text-anchor="end" font-size="11" fill="var(--muted)">108°E</text>
+          <text x="150" y="93" text-anchor="middle" font-size="10" fill="var(--muted)">k0 = 0.9996 · FE = 500 000 m</text>
+        </svg>
+        <figcaption>โซน UTM ที่ใช้ในประเทศไทย เส้นประคือเส้นเมริเดียนกลางของแต่ละโซน</figcaption>
+      </figure>
     </a>
 
     <a class="tool" href="wind.html">
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <rect x="4" y="4" width="56" height="56" rx="8" fill="var(--accent-soft)"/>
-        <circle cx="32" cy="32" r="20" fill="none" stroke="var(--line)" stroke-width="1.5"/>
-        <circle cx="32" cy="32" r="10" fill="none" stroke="var(--line)" stroke-width="1.5"/>
-        <path d="M32 32 L50 27 A19 19 0 0 1 50 37 Z" fill="var(--accent)"/>
-        <path d="M32 32 L43 18 A18 18 0 0 1 47 22 Z" fill="var(--c3)"/>
-        <path d="M32 32 L17 30 A15 15 0 0 1 17 35 Z" fill="var(--c3)"/>
-        <text x="32" y="11" text-anchor="middle" font-size="7" font-family="IBM Plex Mono, monospace" fill="var(--muted)">N</text>
-      </svg>
-      <h2>สถานีลมทั่วไทย</h2>
-      <div>
+      <span class="no" aria-hidden="true">02</span>
+      <div class="body">
+        <h2>สถานีลมทั่วไทย</h2>
         <p>ทิศทางและความเร็วลมรายชั่วโมงจากข้อมูลตรวจวัดจริง ทุกสถานีในไทยที่มีใน Meteostat</p>
         <ul>
           <li>เลือกสถานีจากแผนที่ประเทศไทย 125 สถานี</li>
@@ -143,17 +133,157 @@ footer a { color: var(--accent); }
           <li>wind rose 16 ทิศ แยกตามช่วงความเร็ว</li>
           <li>กราฟรายชั่วโมง แยกค่าวัดจริงกับค่าจากแบบจำลอง</li>
         </ul>
+        <span class="go">เลือกสถานี →</span>
       </div>
-      <span class="go">เลือกสถานี →</span>
+      <figure>
+        <svg class="rose" viewBox="0 0 220 220" role="img" aria-label="wind rose ของสนามบินภูเก็ต 15 ตุลาคม ถึง 20 พฤศจิกายน 2569 ลมส่วนใหญ่พัดมาจากทิศตะวันออก">
+          <circle cx="110" cy="110" r="34.7" fill="none" stroke="var(--line)"/><text x="126.3" y="145.0" font-size="8" fill="var(--muted)">10%</text><circle cx="110" cy="110" r="59.3" fill="none" stroke="var(--line)"/><text x="135.7" y="167.8" font-size="8" fill="var(--muted)">20%</text><circle cx="110" cy="110" r="84.0" fill="none" stroke="var(--line)"/><text x="145.1" y="190.6" font-size="8" fill="var(--muted)">30%</text><path d="M110 18V202M18 110H202" stroke="var(--line)"/><path d="M108.4,100.1 L107.2,92.7 A17.6,17.6 0 0 1 112.8,92.7 L111.6,100.1 A10.0,10.0 0 0 0 108.4,100.1 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M112.3,100.3 L112.4,100.0 A10.3,10.3 0 0 1 115.4,101.2 L115.3,101.5 A10.0,10.0 0 0 0 112.3,100.3 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M115.8,101.9 L119.2,97.2 A15.8,15.8 0 0 1 122.8,100.8 L118.1,104.2 A10.0,10.0 0 0 0 115.8,101.9 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M119.2,97.2 L119.6,96.7 A16.4,16.4 0 0 1 123.3,100.4 L122.8,100.8 A15.8,15.8 0 0 0 119.2,97.2 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/><path d="M118.5,104.7 L136.3,93.7 A30.9,30.9 0 0 1 140.1,102.9 L119.7,107.7 A10.0,10.0 0 0 0 118.5,104.7 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M136.3,93.7 L143.7,89.1 A39.7,39.7 0 0 1 148.6,100.9 L140.1,102.9 A30.9,30.9 0 0 0 136.3,93.7 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/><path d="M143.7,89.1 L145.7,87.9 A42.0,42.0 0 0 1 150.9,100.4 L148.6,100.9 A39.7,39.7 0 0 0 143.7,89.1 Z" fill="var(--c3)" stroke="var(--panel)" stroke-width=".5"/><path d="M119.9,108.4 L145.7,104.2 A36.2,36.2 0 0 1 145.7,115.8 L119.9,111.6 A10.0,10.0 0 0 0 119.9,108.4 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M145.7,104.2 L164.4,101.2 A55.1,55.1 0 0 1 164.4,118.8 L145.7,115.8 A36.2,36.2 0 0 0 145.7,104.2 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/><path d="M164.4,101.2 L181.0,98.5 A72.0,72.0 0 0 1 181.0,121.5 L164.4,118.8 A55.1,55.1 0 0 0 164.4,101.2 Z" fill="var(--c3)" stroke="var(--panel)" stroke-width=".5"/><path d="M181.0,98.5 L184.2,98.0 A75.2,75.2 0 0 1 184.2,122.0 L181.0,121.5 A72.0,72.0 0 0 0 181.0,98.5 Z" fill="var(--c4)" stroke="var(--panel)" stroke-width=".5"/><path d="M119.7,112.3 L126.8,114.0 A17.3,17.3 0 0 1 124.7,119.1 L118.5,115.3 A10.0,10.0 0 0 0 119.7,112.3 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M126.8,114.0 L130.8,114.9 A21.3,21.3 0 0 1 128.2,121.2 L124.7,119.1 A17.3,17.3 0 0 0 126.8,114.0 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/><path d="M130.8,114.9 L132.2,115.2 A22.8,22.8 0 0 1 129.4,122.0 L128.2,121.2 A21.3,21.3 0 0 0 130.8,114.9 Z" fill="var(--c3)" stroke="var(--panel)" stroke-width=".5"/><path d="M118.1,115.8 L123.3,119.6 A16.4,16.4 0 0 1 119.6,123.3 L115.8,118.1 A10.0,10.0 0 0 0 118.1,115.8 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M115.3,118.5 L116.3,120.2 A12.0,12.0 0 0 1 112.8,121.7 L112.3,119.7 A10.0,10.0 0 0 0 115.3,118.5 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M116.3,120.2 L116.8,121.0 A12.9,12.9 0 0 1 113.0,122.6 L112.8,121.7 A12.0,12.0 0 0 0 116.3,120.2 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/><path d="M116.8,121.0 L116.9,121.2 A13.2,13.2 0 0 1 113.0,122.8 L113.0,122.6 A12.9,12.9 0 0 0 116.8,121.0 Z" fill="var(--c3)" stroke="var(--panel)" stroke-width=".5"/><path d="M111.6,119.9 L112.0,122.2 A12.3,12.3 0 0 1 108.0,122.2 L108.4,119.9 A10.0,10.0 0 0 0 111.6,119.9 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M112.0,122.2 L112.0,122.5 A12.6,12.6 0 0 1 108.0,122.5 L108.0,122.2 A12.3,12.3 0 0 0 112.0,122.2 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/><path d="M107.7,119.7 L107.5,120.6 A10.9,10.9 0 0 1 104.3,119.2 L104.7,118.5 A10.0,10.0 0 0 0 107.7,119.7 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M104.2,118.1 L103.3,119.3 A11.5,11.5 0 0 1 100.7,116.7 L101.9,115.8 A10.0,10.0 0 0 0 104.2,118.1 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M103.3,119.3 L102.6,120.2 A12.6,12.6 0 0 1 99.8,117.4 L100.7,116.7 A11.5,11.5 0 0 0 103.3,119.3 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/><path d="M102.6,120.2 L102.5,120.5 A12.9,12.9 0 0 1 99.5,117.5 L99.8,117.4 A12.6,12.6 0 0 0 102.6,120.2 Z" fill="var(--c3)" stroke="var(--panel)" stroke-width=".5"/><path d="M101.5,115.3 L99.5,116.5 A12.3,12.3 0 0 1 98.0,112.8 L100.3,112.3 A10.0,10.0 0 0 0 101.5,115.3 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M99.5,116.5 L98.8,116.9 A13.2,13.2 0 0 1 97.2,113.0 L98.0,112.8 A12.3,12.3 0 0 0 99.5,116.5 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/><path d="M98.8,116.9 L95.3,119.1 A17.3,17.3 0 0 1 93.2,114.0 L97.2,113.0 A13.2,13.2 0 0 0 98.8,116.9 Z" fill="var(--c3)" stroke="var(--panel)" stroke-width=".5"/><path d="M100.1,111.6 L96.7,112.2 A13.5,13.5 0 0 1 96.7,107.8 L100.1,108.4 A10.0,10.0 0 0 0 100.1,111.6 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M96.7,112.2 L92.4,112.9 A17.9,17.9 0 0 1 92.4,107.1 L96.7,107.8 A13.5,13.5 0 0 0 96.7,112.2 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/><path d="M92.4,112.9 L80.0,114.9 A30.4,30.4 0 0 1 80.0,105.1 L92.4,107.1 A17.9,17.9 0 0 0 92.4,112.9 Z" fill="var(--c3)" stroke="var(--panel)" stroke-width=".5"/><path d="M80.0,114.9 L79.5,115.0 A30.9,30.9 0 0 1 79.5,105.0 L80.0,105.1 A30.4,30.4 0 0 0 80.0,114.9 Z" fill="var(--c4)" stroke="var(--panel)" stroke-width=".5"/><path d="M100.3,107.7 L95.7,106.6 A14.7,14.7 0 0 1 97.5,102.3 L101.5,104.7 A10.0,10.0 0 0 0 100.3,107.7 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M95.7,106.6 L90.1,105.3 A20.5,20.5 0 0 1 92.6,99.2 L97.5,102.3 A14.7,14.7 0 0 0 95.7,106.6 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/><path d="M90.1,105.3 L84.7,104.0 A26.0,26.0 0 0 1 87.9,96.3 L92.6,99.2 A20.5,20.5 0 0 0 90.1,105.3 Z" fill="var(--c3)" stroke="var(--panel)" stroke-width=".5"/><path d="M101.9,104.2 L97.4,100.9 A15.5,15.5 0 0 1 100.9,97.4 L104.2,101.9 A10.0,10.0 0 0 0 101.9,104.2 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M97.4,100.9 L96.5,100.2 A16.7,16.7 0 0 1 100.2,96.5 L100.9,97.4 A15.5,15.5 0 0 0 97.4,100.9 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/><path d="M96.5,100.2 L95.8,99.7 A17.6,17.6 0 0 1 99.7,95.8 L100.2,96.5 A16.7,16.7 0 0 0 96.5,100.2 Z" fill="var(--c3)" stroke="var(--panel)" stroke-width=".5"/><path d="M104.7,101.5 L102.9,98.5 A13.5,13.5 0 0 1 106.9,96.9 L107.7,100.3 A10.0,10.0 0 0 0 104.7,101.5 Z" fill="var(--c1)" stroke="var(--panel)" stroke-width=".5"/><path d="M102.9,98.5 L102.3,97.5 A14.7,14.7 0 0 1 106.6,95.7 L106.9,96.9 A13.5,13.5 0 0 0 102.9,98.5 Z" fill="var(--c2)" stroke="var(--panel)" stroke-width=".5"/>
+          <circle cx="110" cy="110" r="10" fill="var(--panel)" stroke="var(--line)"/>
+          <text x="110" y="12" text-anchor="middle" font-size="11" font-weight="500" fill="var(--ink)">N</text>
+          <text x="212" y="114" text-anchor="middle" font-size="11" fill="var(--ink)">E</text>
+          <text x="110" y="216" text-anchor="middle" font-size="11" fill="var(--ink)">S</text>
+          <text x="8" y="114" text-anchor="middle" font-size="11" fill="var(--ink)">W</text>
+        </svg>
+        <figcaption>ตัวอย่าง: สนามบินภูเก็ต (WMO 48565) 15 ต.ค. – 20 พ.ย. 2569 ร้อยละของชั่วโมงที่วัดจริง แยกตามทิศที่ลมพัดมา สีเข้มคือลมแรงกว่า</figcaption>
+      </figure>
+    </a>
+
+    <a class="tool" href="tide.html">
+      <span class="no" aria-hidden="true">03</span>
+      <div class="body">
+        <h2>สถานีวัดระดับน้ำทะเล</h2>
+        <p>ตำแหน่งสถานีวัดระดับน้ำชายฝั่งและปากแม่น้ำของไทย พร้อมค่าระดับน้ำที่แหล่งข้อมูลเปิดให้ใช้</p>
+        <ul>
+          <li>ค่าล่าสุดและกราฟราย 10 นาทีจาก Thaiwater</li>
+          <li>สถิติรายชั่วโมงและรายเดือนของเกาะหลักและเกาะตะเภาน้อยจาก UHSLC</li>
+          <li>ระบุระดับอ้างอิงของทุกค่า และบอกเมื่อไม่ทราบ</li>
+          <li>ลิงก์ไปยังตารางน้ำและระบบของหน่วยงานเจ้าของข้อมูล</li>
+        </ul>
+        <span class="go">ดูสถานี →</span>
+      </div>
+      <figure>
+        <svg viewBox="0 0 300 114" role="img" aria-label="ภาพประกอบ: เส้นระดับน้ำขึ้นลงรอบระดับทะเลปานกลาง">
+          <path d="M28 50C38 50 43 16 55 16C67 16 73 74 85 74C97 74 103 30 115 30C127 30 133 80 145 80C157 80 163 14 175 14C187 14 193 72 205 72C217 72 223 32 235 32C247 32 254 52 266 58V96H28Z" fill="var(--accent-soft)"/>
+          <path d="M28 50H270" stroke="var(--ink)" stroke-dasharray="3 3"/>
+          <path d="M28 50C38 50 43 16 55 16C67 16 73 74 85 74C97 74 103 30 115 30C127 30 133 80 145 80C157 80 163 14 175 14C187 14 193 72 205 72C217 72 223 32 235 32C247 32 254 52 266 58" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+          <path d="M28 6V96H270M28 96v5M88.5 96v5M149 96v5M209.5 96v5M270 96v5M24 14h4M24 50h4M24 86h4" fill="none" stroke="var(--ink)"/>
+          <text x="175" y="10" text-anchor="middle" font-size="10.5" font-weight="500" fill="var(--ink)">HW</text>
+          <text x="145" y="92" text-anchor="middle" font-size="10.5" font-weight="500" fill="var(--ink)">LW</text>
+          <text x="275" y="54" font-size="10.5" fill="var(--muted)">MSL</text>
+          <text x="20" y="18" text-anchor="end" font-size="10.5" fill="var(--muted)">+</text>
+          <text x="20" y="90" text-anchor="end" font-size="10.5" fill="var(--muted)">−</text>
+          <text x="270" y="112" text-anchor="end" font-size="10" fill="var(--muted)">time →</text>
+        </svg>
+        <figcaption>ภาพประกอบ ไม่ใช่ข้อมูลจริง: ระดับน้ำขึ้นลงเทียบกับระดับทะเลปานกลาง (MSL)</figcaption>
+      </figure>
+    </a>
+
+    <a class="tool" href="benchmark.html">
+      <span class="no" aria-hidden="true">04</span>
+      <div class="body">
+        <h2>หมุดระดับอ้างอิงระดับทะเลปานกลาง</h2>
+        <p>หมุดหลักฐานที่มีค่าระดับเหนือระดับทะเลปานกลาง จากชุดข้อมูลเปิดของกรมทรัพยากรธรณี</p>
+        <ul>
+          <li>85 หมุดใน 7 จังหวัดชายฝั่งอ่าวไทย ยังไม่ครอบคลุมทั้งประเทศ</li>
+          <li>ค้นหาตามรหัสหมุด จังหวัด หรือหน่วยงาน</li>
+          <li>พิกัด UTM และละติจูด ลองจิจูด บน WGS84</li>
+          <li>อธิบายระดับอ้างอิงเกาะหลักและวิธีขอค่าหมุดทางการ</li>
+        </ul>
+        <span class="go">ค้นหาหมุด →</span>
+      </div>
+      <figure>
+        <svg viewBox="0 0 300 114" role="img" aria-label="ภาพประกอบ: หมุดระดับบนฝั่งและความสูงเหนือระดับทะเลปานกลาง">
+          <path d="M10 70H150L110 86L10 94Z" fill="var(--c1)"/>
+          <path d="M10 94L110 86L150 70L190 40H290V106H10Z" fill="var(--z48)" stroke="var(--ink)"/>
+          <path d="M10 70H150" stroke="var(--accent)" stroke-width="2"/>
+          <path d="M150 70H290" stroke="var(--ink)" stroke-dasharray="3 3"/>
+          <path d="M262 40V70M258 45l4-5 4 5M258 65l4 5 4-5" fill="none" stroke="var(--ink)"/>
+          <path d="M226 32l8 8-8 8-8-8z" fill="var(--mark)" stroke="var(--panel)"/>
+          <text x="226" y="24" text-anchor="middle" font-size="11" font-weight="500" fill="var(--ink)">BM</text>
+          <text x="270" y="59" font-size="11" font-weight="500" fill="var(--ink)">H</text>
+          <text x="16" y="63" font-size="10.5" fill="var(--muted)">MSL</text>
+          <text x="232" y="92" text-anchor="middle" font-size="10" fill="var(--muted)">land</text>
+          <text x="52" y="84" text-anchor="middle" font-size="10" fill="var(--ink)">sea</text>
+        </svg>
+        <figcaption>ภาพประกอบ: ค่าระดับของหมุด (H) วัดจากระดับทะเลปานกลาง</figcaption>
+      </figure>
+    </a>
+
+    <a class="tool" href="bathy.html">
+      <span class="no" aria-hidden="true">05</span>
+      <div class="body">
+        <h2>ระดับความลึกทะเล</h2>
+        <p>ความลึกโดยประมาณของอ่าวไทยและทะเลอันดามันจากกริดความลึกโลก สำหรับดูภาพรวมในทะเลเปิด</p>
+        <ul>
+          <li>แตะแผนที่หรือพิมพ์พิกัดเพื่ออ่านความลึก</li>
+          <li>ลากเส้นเพื่อสร้างหน้าตัดความลึก ดาวน์โหลด CSV ได้</li>
+          <li>อ้างอิงประมาณระดับทะเลปานกลาง ไม่ใช่ chart datum</li>
+          <li>ห้ามใช้เดินเรือ ออกแบบ หรืออ่านความลึกในท่าเรือและร่องน้ำ</li>
+        </ul>
+        <span class="go">เปิดแผนที่ →</span>
+      </div>
+      <figure>
+        <svg viewBox="0 0 300 114" role="img" aria-label="ภาพประกอบ: หน้าตัดความลึกจากฝั่งออกสู่ทะเล">
+          <path d="M10 20H290V96H10Z" fill="var(--c1)"/>
+          <path d="M10 20C40 26 60 40 100 46S170 52 200 58 250 80 290 84V96H10Z" fill="var(--z48)" stroke="var(--ink)"/>
+          <path d="M10 20H290" stroke="var(--accent)" stroke-width="2"/>
+          <path d="M10 96H290M10 96v5M80 96v5M150 96v5M220 96v5M290 96v5" fill="none" stroke="var(--ink)"/>
+          <path d="M150 21V50M146 26l4-5 4 5M146 45l4 5 4-5" fill="none" stroke="var(--ink)"/>
+          <text x="158" y="39" font-size="10.5" font-weight="500" fill="var(--ink)">depth (m)</text>
+          <text x="290" y="14" text-anchor="end" font-size="10.5" fill="var(--muted)">≈ MSL</text>
+          <text x="60" y="78" text-anchor="middle" font-size="10" fill="var(--muted)">seabed</text>
+          <text x="290" y="112" text-anchor="end" font-size="10" fill="var(--muted)">distance →</text>
+        </svg>
+        <figcaption>ภาพประกอบ: ความลึกวัดลงจากระดับประมาณทะเลปานกลาง ไม่รวมน้ำขึ้นน้ำลง</figcaption>
+      </figure>
+    </a>
+
+    <a class="tool" href="boq.html">
+      <span class="no" aria-hidden="true">06</span>
+      <div class="body">
+        <h2>เครื่องมือ BOQ และราคากลาง</h2>
+        <p>ตัวช่วยคำนวณตามหลักเกณฑ์ราคากลางงานก่อสร้างของกรมบัญชีกลาง พ.ศ. 2569</p>
+        <ul>
+          <li>Factor F ตาม ว 481 ครบ 48 ตาราง พร้อมเทียบบัญญัติไตรยางศ์</li>
+          <li>งานอาคาร ทาง สะพานและท่อเหลี่ยม ชลประทาน</li>
+          <li>ถอดปริมาณเหล็กเสริม คอนกรีต ไม้แบบ และดินขุด</li>
+          <li>แสดงตาราง แถว และข้อของหลักเกณฑ์ที่ใช้ ตรวจมือได้</li>
+        </ul>
+        <span class="go">เปิดเครื่องมือ →</span>
+      </div>
+      <figure>
+        <svg viewBox="0 0 300 144" role="img" aria-label="ภาพประกอบ: Factor F ของค่างาน A เทียบอัตราส่วนระหว่างสองแถวของตาราง แล้วค่าก่อสร้างเท่ากับค่างานต้นทุนคูณ Factor F">
+          <path d="M28 4V62H290M90 62v5M126 62v5M150 62v5" fill="none" stroke="var(--ink)"/>
+          <path d="M40 14L90 28L150 40L210 47L270 51" fill="none" stroke="var(--accent)" stroke-width="2"/>
+          <path d="M126 35V62M28 35H126" fill="none" stroke="var(--ink)" stroke-dasharray="3 3"/>
+          <g fill="var(--panel)" stroke="var(--accent)" stroke-width="2"><circle cx="40" cy="14" r="3"/><circle cx="90" cy="28" r="3"/><circle cx="150" cy="40" r="3"/><circle cx="210" cy="47" r="3"/><circle cx="270" cy="51" r="3"/></g>
+          <path d="M126 29l6 6-6 6-6-6z" fill="var(--mark)" stroke="var(--panel)"/>
+          <text x="22" y="12" text-anchor="end" font-size="11" font-weight="500" fill="var(--ink)">F</text>
+          <text x="90" y="78" text-anchor="middle" font-size="10.5" fill="var(--muted)">B</text>
+          <text x="126" y="78" text-anchor="middle" font-size="10.5" font-weight="500" fill="var(--ink)">A</text>
+          <text x="150" y="78" text-anchor="middle" font-size="10.5" fill="var(--muted)">C</text>
+          <text x="290" y="78" text-anchor="end" font-size="10" fill="var(--muted)">cost →</text>
+          <rect x="10" y="92" width="96" height="32" fill="var(--z47)" stroke="var(--ink)"/>
+          <rect x="130" y="92" width="60" height="32" fill="var(--z48)" stroke="var(--ink)"/>
+          <rect x="214" y="92" width="76" height="32" fill="var(--panel)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="58" y="113" text-anchor="middle" font-size="12" fill="var(--ink)">cost</text>
+          <text x="118" y="113" text-anchor="middle" font-size="13" fill="var(--ink)">×</text>
+          <text x="160" y="113" text-anchor="middle" font-size="12" font-weight="500" fill="var(--ink)">F</text>
+          <text x="202" y="113" text-anchor="middle" font-size="13" fill="var(--ink)">=</text>
+          <text x="252" y="113" text-anchor="middle" font-size="12" fill="var(--ink)">price</text>
+          <text x="150" y="140" text-anchor="middle" font-size="10" fill="var(--muted)">interest 6 % · VAT 7 %</text>
+        </svg>
+        <figcaption>ภาพประกอบ: ค่างานที่อยู่ระหว่างสองแถวของตารางใช้การเทียบอัตราส่วน แล้วค่าก่อสร้าง = ค่างานต้นทุน × Factor F (ว 481 ลงวันที่ 26 มิ.ย. 2569)</figcaption>
+      </figure>
     </a>
   </section>
 
-  <section class="note">
-    <p><b>ข้อมูลของคุณอยู่ในเครื่องคุณ</b> ทุกเครื่องมือคำนวณในเบราว์เซอร์ พิกัดหรือค่าที่กรอกไม่ถูกส่งไปที่เซิร์ฟเวอร์ใด</p>
+  <section class="notes" aria-label="ข้อควรทราบ">
+    <p><b>ข้อมูลของคุณอยู่ในเครื่องคุณ</b> การแปลงพิกัดและเครื่องมือ BOQ คำนวณในเบราว์เซอร์ ค่าที่กรอกไม่ถูกส่งไปที่เซิร์ฟเวอร์ใด ส่วนหน้าที่ดึงข้อมูลสดจะส่งคำขอไปยังแหล่งข้อมูลโดยตรง: รหัสสถานีและช่วงวันที่ไปยัง Meteostat และ Thaiwater และพิกัดจุดที่อ่านความลึกไปยัง NOAA</p>
     <p><b>ใช้ประกอบการทำงานเท่านั้น</b> ผลลัพธ์ควรตรวจสอบกับข้อมูลต้นฉบับหรือผู้เชี่ยวชาญก่อนนำไปใช้ในงานที่ต้องรับรอง</p>
   </section>
 
-  <footer>อัปเดตล่าสุด 30 พ.ย. 2569 · ข้อมูลลมจาก <a href="https://meteostat.net" target="_blank" rel="noopener">Meteostat</a> (CC BY-NC 4.0) และ <a href="https://oscar.wmo.int/surface/" target="_blank" rel="noopener">WMO OSCAR</a></footer>
+  <footer class="site"><p>อัปเดตล่าสุด 2 ธ.ค. 2569 · แหล่งข้อมูลและสัญญาอนุญาตของแต่ละเครื่องมือระบุไว้ในหน้านั้น · ข้อมูลลมจาก <a href="https://meteostat.net" target="_blank" rel="noopener">Meteostat</a> (CC BY-NC 4.0) และ <a href="https://oscar.wmo.int/surface/" target="_blank" rel="noopener">WMO OSCAR</a></p></footer>
 </div>
 </body>
 </html>

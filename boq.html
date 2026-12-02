@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="คำนวณ Factor F ตามหนังสือกรมบัญชีกลาง ว 481 (26 มิ.ย. 2569) และตัวช่วยถอดปริมาณงานตามหลักเกณฑ์ราคากลางงานก่อสร้าง 2569">
+<title>เครื่องมือ BOQ / ราคากลาง</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+/* Layout: estimate sheet. Part 1 = Factor F (left: conditions to fill in, right: result sheet, table used below).
+   Part 2 = take-off helpers, one sheet per rule: inputs, result, then the rule and its clause. */
+.wrap { max-width: 1080px; }
+
+.part { display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+.part .no { font: 500 .85rem/1.6 var(--font-num); border: 1px solid var(--rule); min-width: 1.7rem; text-align: center; flex: none; }
+.part h2 { font-size: 1.3rem; }
+.panel h3 { font-size: 1.15rem; line-height: 1.45; }   /* sheet titles: h3 in the outline, sized like the other pages' sheet titles */
+.part + .sub { margin-top: -14px; }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 820px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.panel { gap: 22px; }
+
+.step { display: grid; gap: 10px; }
+.step-label { display: flex; align-items: baseline; gap: 10px; font-weight: 600; }
+.step-no { flex: none; font: 500 .85rem/1.6 var(--font-num); min-width: 1.7rem; text-align: center; border: 1px solid var(--rule); }
+
+/* choice buttons: a visible radio mark, so the selection does not rely on colour */
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choices.c3 { grid-template-columns: repeat(3, 1fr); }
+.choices.c4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 420px) { .choices, .choices.c3 { grid-template-columns: 1fr; } .choices.c4 { grid-template-columns: repeat(2, 1fr); } .choices.keep { grid-template-columns: repeat(3, 1fr); } }
+.choice { position: relative; min-width: 0; }
+.choice input { position: absolute; opacity: 0; pointer-events: none; }
+.choice label {
+  display: grid; gap: 2px; align-content: start; height: 100%; min-height: 44px; cursor: pointer; position: relative;
+  border: 1px solid var(--field); border-radius: 2px; padding: 10px 10px 10px 34px; background: var(--panel);
+}
+.choice label::before {
+  content: ""; position: absolute; left: 10px; top: 15px; width: 14px; height: 14px; border-radius: 50%;
+  border: 1.5px solid var(--field); background: var(--panel);
+}
+.choice label:hover { border-color: var(--accent); }
+.choice input:checked + label { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.choice input:checked + label::before { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 4px, var(--panel) 4.6px); }
+.choice input:focus-visible + label { outline: 2px solid var(--mark); outline-offset: 2px; }
+.choice .big { font-weight: 600; font-size: 1rem; overflow-wrap: anywhere; }
+.choice .big.num { font-weight: 500; white-space: nowrap; }
+.choice .small { color: var(--muted); font-size: .84rem; line-height: 1.55; }
+.pair { display: grid; gap: 14px; }
+.sublabel { font-size: .9rem; font-weight: 500; }
+
+/* inputs */
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; align-items: end; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field label { font-size: .9rem; font-weight: 500; }
+.field label span { color: var(--muted); font-weight: 400; }
+.field input, .field select { width: 100%; }
+.field.wide { grid-column: 1 / -1; }
+@media (max-width: 560px) { .field:has(select) { grid-column: 1 / -1; } }
+#in-cost { font-size: 1.15rem; }
+textarea { width: 100%; min-height: 132px; resize: vertical; font-weight: 400; font-size: .95rem; white-space: pre; overflow-x: auto; tab-size: 8; }
+
+/* result sheet */
+.result { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); border-top: 4px solid var(--accent); max-height: calc(100vh - 24px); overflow-y: auto; }
+@media (max-width: 820px) { .result { position: static; max-height: none; overflow: visible; } }
+#result { scroll-margin-top: 12px; }
+/* phones: the result sheet sits below a long form, so a one-line copy of the two figures rides the bottom edge while the form is on screen */
+.peek { display: none; }
+@media (max-width: 820px) {
+  .peek {
+    display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; position: sticky; bottom: 0; z-index: 5; min-height: 48px;
+    padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg);
+    text-decoration: none; font-size: .86rem; line-height: 1.6;
+  }
+  .peek b { font: 500 1.02rem/1.6 var(--font-num); font-variant-numeric: tabular-nums; }
+  .peek .go { margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
+}
+.result-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pill { font: 500 .8rem/1.6 var(--font-num); color: var(--accent); border: 1px solid var(--accent); padding: 1px 10px; }
+.figs { display: grid; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.fig { display: grid; gap: 0; padding-block: 8px; }
+.fig + .fig { border-top: 1px solid var(--line); }
+.fig .k { color: var(--muted); font-size: .88rem; }
+.fig .v { font: 500 clamp(1.5rem, 5vw, 2.2rem)/1.3 var(--font-num); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fig .v small { font-size: .5em; color: var(--muted); font-family: var(--font-body); }
+.work { font: 400 .9rem/1.8 var(--font-num); background: var(--bg); border: 1px solid var(--line); padding: 10px 12px; overflow-x: auto; white-space: nowrap; }
+.work b { font-weight: 500; color: var(--accent); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.info { padding: 10px 14px; background: var(--accent-soft); border-left: 3px solid var(--accent); font-size: .92rem; }
+
+.table-box { overflow-x: auto; max-width: 100%; }
+.table-box.tall { max-height: 420px; overflow-y: auto; border-bottom: 1px solid var(--rule); }
+td.l, th.l { font-family: var(--font-body); }
+table.sum td:first-child { font-family: var(--font-body); white-space: normal; }
+table.sum tr.total td { font-weight: 600; border-top: 1px solid var(--rule); }
+tr.hit td { background: var(--accent-soft); font-weight: 500; }
+tr.hit td:first-child::before { content: "▸ "; color: var(--mark); }
+tr.bad td { color: var(--warn); font-family: var(--font-body); white-space: normal; }
+td.empty { padding-block: 18px; font-family: var(--font-body); white-space: normal; }
+caption { caption-side: top; text-align: left; font-size: .88rem; color: var(--muted); padding-bottom: 8px; }
+
+/* take-off sheets */
+.index { display: flex; flex-wrap: wrap; gap: 8px; }
+.tool { gap: 16px; scroll-margin-top: 12px; }
+.tool .cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .tool .cols { grid-template-columns: minmax(0, 1fr); } }
+.tool .in, .tool .out { display: grid; gap: 12px; min-width: 0; }
+.tool .out th, .tool .out td { padding-inline: 8px; }
+.rule { border-top: 1px solid var(--rule); padding-top: 10px; font-size: .9rem; display: grid; gap: 4px; }
+.rule b { font-weight: 600; }
+.rule .src { color: var(--muted); }
+.ref td { white-space: normal; font-family: var(--font-body); text-align: left; }
+.ref th { text-align: left; }
+
+</style>
+
+<link rel="stylesheet" href="fx.css">
+<script src="fx.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <nav class="site" aria-label="เมนูเว็บไซต์">
+    <span class="brand">เครื่องมืองานวิศวกรรม</span>
+    <a href="./">หน้าแรก</a>
+    <a href="coordinate.html">แปลงพิกัด</a>
+    <a href="wind.html">สถานีลม</a>
+    <a href="tide.html">ระดับน้ำทะเล</a>
+    <a href="benchmark.html">หมุดระดับ</a>
+    <a href="bathy.html">ความลึกทะเล</a>
+    <a href="boq.html" aria-current="page">BOQ</a>
+  </nav>
+
+  <header class="page">
+    <span class="tag">CGD 2569 — Factor F (W 481, 26 Jun 2026) — Quantity take-off</span>
+    <h1>เครื่องมือ BOQ / ราคากลาง</h1>
+    <p class="sub">หาค่า Factor F จากตารางของกรมบัญชีกลาง และช่วยถอดปริมาณงานตามหลักเกณฑ์การคำนวณราคากลางงานก่อสร้าง พ.ศ. 2569 คำนวณในเครื่องของคุณ ตัวเลขที่กรอกไม่ถูกส่งไปที่ไหน</p>
+  </header>
+
+  <div class="notice" role="note">ผลจากหน้านี้เป็นตัวช่วยคำนวณ ไม่ใช่ราคากลางที่ผ่านการรับรอง การกำหนดราคากลางต้องทำโดยคณะกรรมการกำหนดราคากลางของหน่วยงาน และให้ถือตามประกาศและหนังสือเวียนของกรมบัญชีกลางฉบับจริงเป็นหลัก</div>
+
+  <!-- ============================================================ PART 1 -->
+  <div class="part"><span class="no">1</span><h2>คำนวณ Factor F</h2></div>
+
+  <section class="main">
+    <form class="panel" id="form" autocomplete="off">
+      <div class="step">
+        <div class="step-label" id="lb-group"><span class="step-no">1</span>กลุ่มงานก่อสร้าง</div>
+        <div class="choices" role="radiogroup" aria-labelledby="lb-group">
+          <div class="choice"><input type="radio" name="group" id="g-building" value="building" checked>
+            <label for="g-building"><span class="big">งานก่อสร้างอาคาร</span><span class="small">ค่างาน ≤ 0.5 ถึง &gt; 500 ล้านบาท</span></label></div>
+          <div class="choice"><input type="radio" name="group" id="g-road" value="road">
+            <label for="g-road"><span class="big">งานก่อสร้างทาง</span><span class="small">≤ 5 ถึง ≥ 700 ล้านบาท มีกรณีฝนชุก</span></label></div>
+          <div class="choice"><input type="radio" name="group" id="g-bridge" value="bridge">
+            <label for="g-bridge"><span class="big">งานก่อสร้างสะพานและท่อเหลี่ยม</span><span class="small">≤ 5 ถึง ≥ 200 ล้านบาท</span></label></div>
+          <div class="choice"><input type="radio" name="group" id="g-irrigation" value="irrigation">
+            <label for="g-irrigation"><span class="big">งานก่อสร้างชลประทาน</span><span class="small">≤ 5 ถึง ≥ 1,000 ล้านบาท มีกรณีฝนชุก</span></label></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label"><span class="step-no">2</span>เงื่อนไขสัญญา (ใช้เลือกตาราง)</div>
+        <div class="pair">
+          <div class="step">
+            <span class="sublabel" id="lb-adv">อัตราเงินค่าจ้างล่วงหน้า</span>
+            <div class="choices c4" role="radiogroup" aria-labelledby="lb-adv">
+              <div class="choice"><input type="radio" name="adv" id="adv-0" value="0" checked><label for="adv-0"><span class="big num">0 %</span></label></div>
+              <div class="choice"><input type="radio" name="adv" id="adv-5" value="5"><label for="adv-5"><span class="big num">5 %</span></label></div>
+              <div class="choice"><input type="radio" name="adv" id="adv-10" value="10"><label for="adv-10"><span class="big num">10 %</span></label></div>
+              <div class="choice"><input type="radio" name="adv" id="adv-15" value="15"><label for="adv-15"><span class="big num">15 %</span></label></div>
+            </div>
+          </div>
+          <div class="step">
+            <span class="sublabel" id="lb-ret">อัตราเงินประกันผลงาน</span>
+            <div class="choices c3 keep" role="radiogroup" aria-labelledby="lb-ret">
+              <div class="choice"><input type="radio" name="ret" id="ret-0" value="0" checked><label for="ret-0"><span class="big num">0 %</span></label></div>
+              <div class="choice"><input type="radio" name="ret" id="ret-5" value="5"><label for="ret-5"><span class="big num">5 %</span></label></div>
+              <div class="choice"><input type="radio" name="ret" id="ret-10" value="10"><label for="ret-10"><span class="big num">10 %</span></label></div>
+            </div>
+          </div>
+        </div>
+        <p class="hint">อัตราดอกเบี้ยเงินกู้ 6 % ต่อปี และภาษีมูลค่าเพิ่ม 7 % เป็นค่าคงที่ของตารางชุดนี้ (ว 481 ลงวันที่ 26 มิถุนายน 2569)</p>
+      </div>
+
+      <div class="step" id="step-rain" hidden>
+        <div class="step-label" id="lb-rain"><span class="step-no">3</span>พื้นที่ฝนตกชุก</div>
+        <div class="choices c3" role="radiogroup" aria-labelledby="lb-rain">
+          <div class="choice"><input type="radio" name="rain" id="rain-0" value="0" checked><label for="rain-0"><span class="big">ปกติ</span><span class="small">ช่อง Factor F</span></label></div>
+          <div class="choice"><input type="radio" name="rain" id="rain-1" value="1"><label for="rain-1"><span class="big">ฝนชุก 1</span><span class="small">ช่อง Factor F ฝนชุก 1</span></label></div>
+          <div class="choice"><input type="radio" name="rain" id="rain-2" value="2"><label for="rain-2"><span class="big">ฝนชุก 2</span><span class="small">ช่อง Factor F ฝนชุก 2</span></label></div>
+        </div>
+        <p class="hint">เลือกตามรายชื่อจังหวัดฝนตกชุกในหลักเกณฑ์ของกลุ่มงานนั้น ตารางงานอาคารและงานสะพานและท่อเหลี่ยมไม่มีช่องฝนชุก</p>
+        <p class="hint"><b>ฝนชุก 1</b> (14 จังหวัด): กรุงเทพมหานคร กระบี่ จันทบุรี ชุมพร เชียงราย ตรัง นครนายก ปราจีนบุรี พัทลุง ภูเก็ต ยะลา สกลนคร สตูล หนองคาย</p>
+        <p class="hint"><b>ฝนชุก 2</b> (8 จังหวัด): ตราด นครพนม นครศรีธรรมราช นราธิวาส บึงกาฬ พังงา ระนอง สงขลา</p>
+        <p class="hint">จังหวัดอื่นใช้ช่องปกติ รายชื่อ 22 จังหวัดนี้เหมือนกันทั้งงานทางและงานชลประทาน ที่มา: หลักเกณฑ์ฯ 2569 งานก่อสร้างทาง ข้อ 12.4 หน้า 400 และงานก่อสร้างชลประทาน ข้อ 15.5 หน้า 227 (ตารางรายชื่อจังหวัดที่กำหนดให้อยู่ในพื้นที่ฝนตกชุก)</p>
+      </div>
+
+      <div class="step">
+        <div class="step-label" id="lb-fund"><span class="step-no" id="no-fund">3</span>แหล่งเงินค่าก่อสร้าง</div>
+        <div class="choices" role="radiogroup" aria-labelledby="lb-fund">
+          <div class="choice"><input type="radio" name="fund" id="fund-budget" value="budget" checked>
+            <label for="fund-budget"><span class="big">เงินงบประมาณ</span><span class="small">ใช้ช่อง Factor F (รวม VAT 7 %)</span></label></div>
+          <div class="choice"><input type="radio" name="fund" id="fund-loan" value="loan">
+            <label for="fund-loan"><span class="big">เงินกู้ที่ไม่ต้องชำระ VAT ทั้งจำนวน</span><span class="small">ใช้ช่อง "รวมในรูป Factor" ถ้าอยู่ในพื้นที่ฝนชุกใช้ช่องฝนชุก ÷ 1.07</span></label></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label"><span class="step-no" id="no-cost">4</span>ค่างานต้นทุน (บาท)</div>
+        <div class="field">
+          <label for="in-cost">ค่างานต้นทุนรวมทั้งโครงการ <span>ยังไม่รวมค่าอำนวยการ ดอกเบี้ย กำไร และ VAT</span></label>
+          <input id="in-cost" inputmode="decimal" value="11,000,000.00">
+        </div>
+        <span class="hint" id="cost-mb"></span>
+        <span class="hint" id="example-tag">ค่าตัวอย่าง ลบแล้วใส่ค่าของคุณได้เลย ใส่จุลภาคคั่นหลักพันได้</span>
+      </div>
+    </form>
+
+    <a class="peek" href="#result"><span>Factor F <b id="peek-f">–</b></span><span>ค่าก่อสร้าง <b id="peek-p">–</b></span><span class="go">ดูผลลัพธ์ ↓</span></a>
+
+    <section class="panel result" id="result" aria-live="polite">
+      <div class="result-head">
+        <h3>ผลลัพธ์</h3>
+        <span class="pill" id="out-pill">–</span>
+      </div>
+      <div class="figs">
+        <div class="fig"><span class="k" id="out-fk">Factor F</span><span class="v" id="out-f">–</span></div>
+        <div class="fig"><span class="k">ค่าก่อสร้าง = ค่างานต้นทุน × Factor F</span><span class="v" id="out-price">–</span></div>
+      </div>
+      <div class="notice" id="out-warn" hidden></div>
+      <div class="info" id="out-info" hidden></div>
+      <div id="out-detail" hidden>
+        <dl class="facts" id="out-facts"></dl>
+      </div>
+      <div class="work" id="out-work" hidden></div>
+      <div class="table-box" id="out-sum-box" hidden><table class="sum">
+        <thead><tr><th>ส่วนประกอบ</th><th>บาท</th></tr></thead>
+        <tbody id="out-sum"></tbody>
+      </table></div>
+      <p class="hint" id="out-sum-note" hidden>ตารางของ ว 481 ให้เฉพาะช่อง "รวมในรูป Factor" (ค่าอำนวยการ ดอกเบี้ย และกำไรรวมกัน ยังไม่รวม VAT) กับช่อง Factor F (รวม VAT) ไม่ได้แยกค่าอำนวยการ ดอกเบี้ย และกำไรเป็นรายตัว จึงแสดงได้เท่าที่ตารางให้</p>
+      <div class="actions">
+        <button class="btn primary" type="button" id="copy-f">คัดลอกผลไปวางใน Excel</button>
+      </div>
+    </section>
+  </section>
+
+  <section class="panel">
+    <div class="step">
+      <h3 id="tbl-title">ตารางที่ใช้</h3>
+      <p class="sub" id="tbl-sub">กำลังโหลดตาราง…</p>
+    </div>
+    <div class="table-box tall scroll-cue"><table>
+      <thead id="tbl-head"></thead>
+      <tbody id="tbl-body"><tr><td class="empty" colspan="5">กำลังโหลดตาราง Factor F</td></tr></tbody>
+    </table></div>
+    <p class="hint" id="tbl-src"></p>
+  </section>
+
+  <details>
+    <summary>กติกาการใช้ตาราง Factor F ที่หน้านี้ใช้</summary>
+    <ol>
+      <li>เลือกตารางตามกลุ่มงาน อัตราเงินค่าจ้างล่วงหน้า (0, 5, 10, 15 %) และอัตราเงินประกันผลงาน (0, 5, 10 %) กลุ่มงานละ 12 ตาราง รวม 48 ตาราง — หนังสือกรมบัญชีกลาง ด่วนที่สุด ที่ กค 0433.2/ว 481 ลงวันที่ 26 มิถุนายน 2569</li>
+      <li>ค่างานต้นทุนอยู่ระหว่างสองแถว ให้เทียบอัตราส่วน: Factor F ของค่างาน A = D − {(D − E) × (A − B) / (C − B)} โดย B, C คือค่างานแถวล่างและแถวบนของช่วง และ D, E คือ Factor F ของแถวทั้งสอง — หมายเหตุ 1 ท้ายตาราง ว 481 และหลักเกณฑ์ฯ งานก่อสร้างอาคาร 2569 ข้อ 9.3 (2) หน้า 178</li>
+      <li>ค่างานไม่เกินแถวแรก (แถว ≤) ใช้ค่าของแถวแรก ค่างานตั้งแต่แถวสุดท้ายขึ้นไป (แถว ≥) ใช้ค่าของแถวสุดท้าย ส่วนตารางงานอาคาร แถวสุดท้ายเป็น "&gt; 500" จึงใช้กับค่างานที่มากกว่า 500 ล้านบาท และค่างาน 500 ล้านบาทพอดีใช้แถว 500 — ตามเครื่องหมายที่พิมพ์ในตาราง ว 481</li>
+      <li>Factor F ใช้ทศนิยม 4 ตำแหน่ง — หลักเกณฑ์ฯ งานก่อสร้างอาคาร 2569 ข้อ 9.3 หมายเหตุ 2 หน้า 179 หน้านี้ตัดทศนิยมตำแหน่งที่ 5 ทิ้ง (ไม่ปัดขึ้น) ทุกขั้น ตามตัวอย่างคำนวณในหลักเกณฑ์ (หน้า 179 และหน้า 402)</li>
+      <li>โครงการที่จ้างเป็นสัญญาเดียว ให้รวมค่างานต้นทุนทั้งโครงการก่อนเทียบตาราง — ข้อ 9.3 (3) หน้า 178</li>
+      <li>งานเงินกู้หรือแหล่งอื่นที่ไม่ต้องชำระภาษีมูลค่าเพิ่มทั้ง 100 % ใช้ช่อง "รวมในรูป Factor" — หมายเหตุ 2 ท้ายตาราง ว 481 และข้อ 9.3 (7) หน้า 178 เงินกู้ในที่นี้หมายถึงเงินกู้หรือเงินช่วยเหลือจากต่างประเทศตามมาตรา 80/1 (4) แห่งประมวลรัษฎากร (ข้อ 9.3 หมายเหตุ 1 หน้า 179) ถ้ามีเงินงบประมาณสมทบ ต้องถัวเฉลี่ยสองช่องตามสัดส่วนเงินตามข้อ 9.3 (8) ซึ่งหน้านี้ไม่ได้คำนวณให้</li>
+      <li>งานทางและงานชลประทานที่ใช้เงินกู้ซึ่งไม่ต้องชำระภาษีมูลค่าเพิ่มทั้ง 100 % และอยู่ในพื้นที่ฝนตกชุก ไม่ใช้ช่อง "รวมในรูป Factor" แต่ใช้ค่าในช่อง "Factor F ฝนชุก 1" หรือ "Factor F ฝนชุก 2" หารด้วย 1.07 — หลักเกณฑ์ฯ งานก่อสร้างทาง สะพาน และท่อเหลี่ยม 2569 ข้อ 12.5 (8) หน้า 402 และหลักเกณฑ์ฯ งานก่อสร้างชลประทาน 2569 ข้อ 15.6 (8) หน้า 229 ตัวอย่างในหลักเกณฑ์ (1.1665 ÷ 1.07 = 1.0901) ตัดทศนิยมตำแหน่งที่ 5 ทิ้ง หน้านี้จึงตัดทิ้งในขั้นหารนี้</li>
+      <li>ครุภัณฑ์จัดซื้อและค่าใช้จ่ายพิเศษตามข้อกำหนดไม่คูณ Factor F — หลักเกณฑ์ฯ งานก่อสร้างอาคาร 2569 วิธีการคำนวณราคากลาง ข้อ 8 และข้อ 9 หน้า 15</li>
+    </ol>
+    <p>ว 481 ใช้อัตราดอกเบี้ยเงินกู้ร้อยละ 6 ต่อปี แทนตารางชุดอัตราดอกเบี้ยร้อยละ 7 (ว 499) ถ้ากรมบัญชีกลางประกาศอัตราดอกเบี้ยใหม่ ตารางในหน้านี้จะใช้ไม่ได้จนกว่าจะปรับตาม</p>
+  </details>
+
+  <!-- ============================================================ PART 2 -->
+  <div class="part"><span class="no">2</span><h2>ตัวช่วยถอดปริมาณงาน (งานอาคาร)</h2></div>
+  <p class="sub">ใช้กฎการวัดและการเผื่อจากหลักเกณฑ์การคำนวณราคากลางงานก่อสร้างอาคาร ตามประกาศคณะกรรมการราคากลางและขึ้นทะเบียนผู้ประกอบการ ลงวันที่ 19 พฤษภาคม 2569 เลขหน้าที่อ้างคือเลขหน้าที่พิมพ์ในเล่ม ปริมาณงานแสดงทศนิยม 2 ตำแหน่งตามมาตรฐานการวัด (ข้อ 3 หน้า 62)</p>
+  <div class="index">
+    <a class="btn" href="#qto-rebar">เหล็กเสริม</a>
+    <a class="btn" href="#qto-conc">คอนกรีต</a>
+    <a class="btn" href="#qto-form">แบบหล่อ</a>
+    <a class="btn" href="#qto-earth">ขุดดิน ถมคืน</a>
+    <a class="btn" href="#qto-wall">พื้นที่สุทธิ</a>
+  </div>
+
+  <!-- rebar -->
+  <section class="panel tool" id="qto-rebar">
+    <div class="step"><h3>เหล็กเสริมคอนกรีต</h3>
+      <p class="sub">วางรายการจาก Excel ได้ บรรทัดละรายการ เรียง <b>ขนาด ความยาวรวม (ม.)</b> เช่น DB12 350 หรือ RB6 1,240.5</p></div>
+    <div class="cols">
+      <div class="in">
+        <textarea id="rb-in" spellcheck="false" aria-label="รายการเหล็กเสริม">RB6	1240
+RB9	860
+DB12	350
+DB16	420
+DB20	180</textarea>
+        <p class="hint">ขนาดที่หลักเกณฑ์กำหนดอัตราเผื่อ: RB 6, 9, 12, 15, 19, 25, 28, 32 และ DB 10, 12, 16, 20, 22, 25, 28, 32</p>
+      </div>
+      <div class="out">
+        <div class="table-box scroll-cue"><table>
+          <thead><tr><th>ขนาด</th><th>ยาว (ม.)</th><th>กก./ม.</th><th>น้ำหนัก (กก.)</th><th>เผื่อ</th><th>รวมเผื่อ (กก.)</th></tr></thead>
+          <tbody id="rb-out"></tbody>
+        </table></div>
+        <div class="actions"><button class="btn" type="button" id="rb-copy">คัดลอกตาราง</button><span class="hint" id="rb-note"></span></div>
+      </div>
+    </div>
+    <div class="rule">
+      <span><b>กฎที่ใช้</b> วัดความยาวเหล็กตามความกว้างหรือความยาวของโครงสร้างในแนวเส้นตรง รวมเป็นเมตร แปลงเป็นกิโลกรัม แล้วเผื่อตามขนาด: เส้นกลม Ø6 ร้อยละ 5, Ø9 ร้อยละ 7, Ø12 ร้อยละ 9, Ø15 ร้อยละ 11, Ø19 ร้อยละ 13, Ø25 Ø28 Ø32 ร้อยละ 15 ข้ออ้อย Ø10 ร้อยละ 7, Ø12 ร้อยละ 9, Ø16 ร้อยละ 11, Ø20 ร้อยละ 13, Ø22 Ø25 Ø28 Ø32 ร้อยละ 15 ลวดผูกเหล็กเฉลี่ยประมาณ 30 กก. ต่อเหล็กเสริม 1,000 กก.</span>
+      <span class="src">ที่มา: หลักเกณฑ์ฯ งานก่อสร้างอาคาร 2569 ข้อ 4.1 ข้อ 4 งานเหล็กเส้นเสริมคอนกรีต หน้า 66 (ประกาศ 19 พ.ค. 2569) น้ำหนักต่อเมตรไม่ได้อยู่ในหลักเกณฑ์ หน้านี้ใช้มวลระบุ 0.006165 × d² กก./ม. (เหล็ก 7,850 กก./ม³) ปัด 3 ตำแหน่ง ซึ่งอาจต่างจากตารางในคู่มือบางเล่มที่ปัดเป็น 2 ตำแหน่ง และหลักเกณฑ์ไม่ได้ระบุว่าลวดผูกเหล็กคิดจากน้ำหนักก่อนหรือหลังเผื่อ หน้านี้คิดจากน้ำหนักก่อนเผื่อ</span>
+    </div>
+  </section>
+
+  <!-- concrete -->
+  <section class="panel tool" id="qto-conc">
+    <div class="step"><h3>ปริมาตรคอนกรีตโครงสร้าง</h3>
+      <p class="sub">บรรทัดละชิ้นส่วน เรียง <b>ชื่อ กว้าง ยาว หนาหรือสูง จำนวน</b> หน่วยเมตร (ไม่ใส่จำนวนคือ 1) ใช้ได้กับฐานราก ตอม่อ เสา คาน พื้น และคอนกรีตหยาบรองใต้ฐาน</p></div>
+    <div class="cols">
+      <div class="in">
+        <textarea id="cc-in" spellcheck="false" aria-label="รายการชิ้นส่วนคอนกรีต">ฐานราก F1	1.20	1.20	0.40	12
+ตอม่อ C1	0.25	0.25	1.10	12
+เสา C1	0.20	0.20	3.00	12
+คาน B1	0.20	4.00	0.40	18
+พื้น S1	4.00	4.00	0.12	6</textarea>
+        <p class="hint">เสา: กว้าง × ยาว คือหน้าตัด ช่องที่สามคือความสูง คาน: กว้าง × ยาวคาน × ลึก</p>
+      </div>
+      <div class="out">
+        <div class="table-box scroll-cue"><table>
+          <thead><tr><th>ชิ้นส่วน</th><th>กว้าง</th><th>ยาว</th><th>หนา/สูง</th><th>จำนวน</th><th>ปริมาตร (ม³)</th></tr></thead>
+          <tbody id="cc-out"></tbody>
+        </table></div>
+        <div class="actions"><button class="btn" type="button" id="cc-copy">คัดลอกตาราง</button><span class="hint" id="cc-note"></span></div>
+      </div>
+    </div>
+    <div class="rule">
+      <span><b>กฎที่ใช้</b> คิดเนื้องานคอนกรีตสุทธิของทุกชิ้นส่วน ฐานราก: พื้นที่ × ความหนา ตอม่อและเสา: พื้นที่หน้าตัด × ความสูง คาน: พื้นที่หน้าตัด × ความยาว พื้น: เนื้อที่ × ความหนา คอนกรีตรองใต้ฐาน (1:3:5): เนื้อที่ใต้ฐาน × ความหนา × จำนวน หลักเกณฑ์ไม่ได้กำหนดร้อยละเผื่อสำหรับปริมาตรคอนกรีตในขั้นถอดปริมาณ หน้านี้จึงไม่เผื่อ</span>
+      <span class="src">ที่มา: หลักเกณฑ์ฯ งานก่อสร้างอาคาร 2569 ข้อ 4.1 ข้อ 2 งานโครงสร้างคอนกรีตเสริมเหล็ก ข้อ 2.2 และ 2.3 หน้า 65 (ประกาศ 19 พ.ค. 2569) หน้านี้ไม่ได้หักปริมาตรส่วนที่ซ้อนกันของเสา คาน และพื้น ให้กรอกขนาดสุทธิเอง</span>
+    </div>
+  </section>
+
+  <!-- formwork -->
+  <section class="panel tool" id="qto-form">
+    <div class="step"><h3>แบบหล่อคอนกรีต (ไม้แบบ)</h3>
+      <p class="sub">กรอกเนื้อที่แบบที่สัมผัสคอนกรีต แล้วได้ปริมาณไม้อัด ไม้ยาง ตะปู และไม้ค้ำยัน ใส่ราคาวัสดุด้วยก็ได้เพื่อหาราคาไม้แบบต่อตารางเมตร</p></div>
+    <div class="cols">
+      <div class="in">
+        <div class="fields">
+          <div class="field"><label for="fw-area">เนื้อที่แบบหล่อ <span>ม²</span></label><input id="fw-area" inputmode="decimal" value="100"></div>
+          <div class="field"><label for="fw-beam">ความยาวท้องคาน <span>ม.</span></label><input id="fw-beam" inputmode="decimal" value="40"></div>
+          <div class="field"><label for="fw-slab">เนื้อที่ท้องพื้น <span>ม²</span></label><input id="fw-slab" inputmode="decimal" value="48"></div>
+          <div class="field"><label for="fw-a">A ไม้อัดดำ 20 มม. <span>บาท/แผ่น</span></label><input id="fw-a" inputmode="decimal" value="" placeholder="ไม่บังคับ"></div>
+          <div class="field"><label for="fw-b">B ไม้ยาง 1½"×3" <span>บาท/ลบ.ฟ.</span></label><input id="fw-b" inputmode="decimal" value="" placeholder="ไม่บังคับ"></div>
+          <div class="field"><label for="fw-c">C ตะปู 3" <span>บาท/กก.</span></label><input id="fw-c" inputmode="decimal" value="" placeholder="ไม่บังคับ"></div>
+        </div>
+      </div>
+      <div class="out">
+        <div class="notice" id="fw-warn" hidden></div>
+        <div class="table-box scroll-cue"><table class="sum">
+          <thead><tr><th>รายการ</th><th>อัตรา</th><th>ปริมาณ</th><th>หน่วย</th></tr></thead>
+          <tbody id="fw-out"></tbody>
+        </table></div>
+        <p class="hint" id="fw-note"></p>
+      </div>
+    </div>
+    <div class="rule">
+      <span><b>กฎที่ใช้</b> เนื้อที่แบบหล่อคือเนื้อที่แบบที่รองรับหรือห่อหุ้มคอนกรีตทั้งหมด หน่วยตารางเมตร ไม่มีร้อยละเผื่อ ราคาไม้แบบต่อ 1 ม² = A (0.133) + B (0.774) + C (0.25) คือไม้อัดดำ 20 มม. 0.133 แผ่น ไม้ยาง 1½"×3" 0.774 ลบ.ฟ. และตะปู 3" 0.25 กก. ไม้ค้ำยัน (ยูคาลิปตัส Ø3" ยาว 3 ม.) ใช้ 1.5 ท่อนต่อท้องคาน 1 ม. และ 1.5 ท่อนต่อท้องพื้น 1 ม² แบบเหล็กหรือวัสดุอื่นคิดเป็นตารางเมตรโดยไม่เผื่อ และสืบราคาค่าเช่าต่อตารางเมตร</span>
+      <span class="src">ที่มา: หลักเกณฑ์ฯ งานก่อสร้างอาคาร 2569 ข้อ 4.1 ข้อ 3 งานแบบหล่อคอนกรีต ข้อ 3.1.1 ถึง 3.1.3 หน้า 65–66 (ประกาศ 19 พ.ค. 2569)</span>
+    </div>
+  </section>
+
+  <!-- earthwork -->
+  <section class="panel tool" id="qto-earth">
+    <div class="step"><h3>ขุดดินฐานราก ถมคืน และวัสดุรองพื้น</h3>
+      <p class="sub">บรรทัดละขนาดฐานราก เรียง <b>ชื่อ กว้าง ยาว ความลึกขุด จำนวน</b> หน่วยเมตร ความลึกวัดจากระดับดินถึงใต้ฐานราก (ขุดลึกเกิน 2 ม. วัดถึงวัสดุรองก้นหลุมใต้ฐานราก)</p></div>
+    <div class="cols">
+      <div class="in">
+        <textarea id="ex-in" spellcheck="false" aria-label="รายการฐานราก">F1	1.20	1.20	1.50	12
+F2	1.50	1.50	1.50	6
+F3	2.00	2.00	2.50	2</textarea>
+        <div class="fields">
+          <div class="field wide"><label for="ex-ded">ปริมาตรฐานรากและเสาตอม่อที่อยู่ในหลุม <span>ม³ รวม (ใช้หักตอนถมคืน)</span></label><input id="ex-ded" inputmode="decimal" value="14.40"></div>
+        </div>
+        <div class="fields">
+          <div class="field"><label for="fl-mat">วัสดุรองพื้นหรือถม</label>
+            <select id="fl-mat">
+              <option value="25">ทรายรองพื้น/ปรับระดับ (แรงคน) +25 %</option>
+              <option value="30">ดินรองพื้น/ปรับระดับ (แรงคน) +30 %</option>
+              <option value="35">ลูกรังรองพื้น/ปรับระดับ (แรงคน) +35 %</option>
+              <option value="25">อิฐหักรองพื้น/ปรับระดับ (แรงคน) +25 %</option>
+              <option value="40">ถมทรายบริเวณ (เครื่องจักร) +40 %</option>
+              <option value="60">ถมดินบริเวณ (เครื่องจักร) +60 %</option>
+              <option value="60">ถมลูกรังบริเวณ (เครื่องจักร) +60 %</option>
+              <option value="50">ถมอิฐหักบริเวณ (เครื่องจักร) +50 %</option>
+            </select></div>
+          <div class="field"><label for="fl-vol">ปริมาตรตามแบบ <span>ม³</span></label><input id="fl-vol" inputmode="decimal" value="10"></div>
+        </div>
+      </div>
+      <div class="out">
+        <div class="table-box scroll-cue"><table>
+          <thead><tr><th>ฐานราก</th><th>กว้าง</th><th>ยาว</th><th>ลึก</th><th>จำนวน</th><th class="l">กฎ</th><th>ดินขุด (ม³)</th></tr></thead>
+          <tbody id="ex-out"></tbody>
+        </table></div>
+        <dl class="facts" id="ex-facts"></dl>
+        <div class="notice" id="ex-warn" hidden></div>
+      </div>
+    </div>
+    <div class="rule">
+      <span><b>กฎที่ใช้</b> ขุดลึกไม่เกิน 2 ม.: เนื้อที่ฐานราก × ความลึก × จำนวน แล้วรวมการเผื่องานขุดดินร้อยละ 30 (× 1.30) ขุดลึกเกิน 2 ม.: เผื่อด้านข้างทุกด้านของฐานราก 0.50 ม. แล้วคูณความลึกจากระดับดินถึงวัสดุรองก้นหลุมใต้ฐานรากและจำนวน (หลักเกณฑ์ไม่ได้ให้รวมร้อยละ 30 ในกรณีนี้ และค่าป้องกันดินพังคิดเป็นค่าใช้จ่ายพิเศษได้) ถมคืน = ดินขุดทั้งหมด − ปริมาตรฐานราก − เสาตอม่อ วัสดุรองพื้นบดอัดด้วยแรงคน: ทราย 25, ดิน 30, ลูกรัง 35, อิฐหัก 25 % ถมบริเวณบดอัดด้วยเครื่องจักร: ทราย 40, ดิน 60, ลูกรัง 60, อิฐหัก 50 %</span>
+      <span class="src">ที่มา: หลักเกณฑ์ฯ งานก่อสร้างอาคาร 2569 ข้อ 4.1 ข้อ 1 งานขุดดินและถมดิน และข้อ 2.1 งานวัสดุรองใต้ฐานราก หน้า 64–65 (ประกาศ 19 พ.ค. 2569) กฎเผื่อใช้กับการขุดดินสภาพปกติในแนวดิ่ง ไม่รวม Diaphragm Wall หลักเกณฑ์ไม่ได้กำหนดค่าดินฟูสำหรับการขนดินทิ้ง</span>
+    </div>
+  </section>
+
+  <!-- net areas -->
+  <section class="panel tool" id="qto-wall">
+    <div class="step"><h3>พื้นที่สุทธิของผนัง และกฎพื้นที่สุทธิหลัก</h3>
+      <p class="sub">พื้นที่ผนังของหนึ่งแนวในหนึ่งชั้น ใช้เมื่อแบบไม่ได้กำหนดขอบเขตผนังไว้ ใช้ได้ทั้งงานก่อผนังและงานฉาบปูนผนัง</p></div>
+    <div class="cols">
+      <div class="in">
+        <div class="fields">
+          <div class="field"><label for="wl-len">ความยาวกึ่งกลางเสาถึงกึ่งกลางเสา <span>ม. รวม</span></label><input id="wl-len" inputmode="decimal" value="16.00"></div>
+          <div class="field"><label for="wl-bay">จำนวนช่วงเสา</label><input id="wl-bay" inputmode="numeric" value="4"></div>
+          <div class="field"><label for="wl-col">หน้ากว้างเสาเฉลี่ย <span>ม.</span></label><input id="wl-col" inputmode="decimal" value="0.20"></div>
+          <div class="field"><label for="wl-h">ความสูงพื้นถึงพื้น <span>ม.</span></label><input id="wl-h" inputmode="decimal" value="3.20"></div>
+          <div class="field"><label for="wl-beam">ความลึกคานเฉลี่ย <span>ม.</span></label><input id="wl-beam" inputmode="decimal" value="0.40"></div>
+          <div class="field"><label for="wl-open">พื้นที่ประตู หน้าต่าง ช่องแสง ช่องว่าง <span>ม² รวม</span></label><input id="wl-open" inputmode="decimal" value="6.40"></div>
+        </div>
+      </div>
+      <div class="out">
+        <div class="notice" id="wl-warn" hidden></div>
+        <dl class="facts" id="wl-facts"></dl>
+        <div class="work" id="wl-work" hidden></div>
+      </div>
+    </div>
+    <div class="rule">
+      <span><b>กฎที่ใช้</b> ความยาวผนัง = ระยะกึ่งกลางเสาถึงกึ่งกลางเสา หักค่าเฉลี่ยหน้ากว้างเสาในชั้นนั้น ความสูงผนัง = ระดับพื้นถึงพื้น หักค่าเฉลี่ยความลึกคานที่อยู่ด้านบนของพื้นชั้นนั้น แล้วหักพื้นที่ประตู หน้าต่าง ช่องแสง และช่องว่างตามแบบ หน้านี้หักหน้ากว้างเสาเฉลี่ยหนึ่งครั้งต่อหนึ่งช่วงเสา</span>
+      <span class="src">ที่มา: หลักเกณฑ์ฯ งานก่อสร้างอาคาร 2569 ข้อ 4.2 ข้อ 3 งานผนังและตกแต่งผิว ข้อ 3.1 และ 3.2.1 หน้า 70 (ประกาศ 19 พ.ค. 2569)</span>
+    </div>
+    <div class="table-box scroll-cue"><table class="ref">
+      <caption>กฎการวัดพื้นที่หลัก ตามหลักเกณฑ์ฯ งานก่อสร้างอาคาร 2569 (ประกาศ 19 พ.ค. 2569)</caption>
+      <thead><tr><th>งาน</th><th>วัดอย่างไร</th><th>ข้อ / หน้า</th></tr></thead>
+      <tbody>
+        <tr><td>ผนังก่อ และฉาบปูนผนัง 1 ด้าน / 2 ด้าน</td><td>ยาว (กึ่งกลางเสา − หน้ากว้างเสาเฉลี่ย) × สูง (พื้นถึงพื้น − ความลึกคานเฉลี่ย) หักประตู หน้าต่าง ช่องแสง ช่องว่าง หน่วย ม²</td><td>4.2 ข้อ 3.1, 3.2.1 หน้า 70</td></tr>
+        <tr><td>ฉาบปูนโครงสร้าง (เสา คาน บันได) และฉาบปูนเพดาน (ท้องพื้น)</td><td>พื้นที่ตามระยะในแบบหรือที่วัดได้จริง แยกรายการจากฉาบผนัง หน่วย ม²</td><td>4.2 ข้อ 3.2.2, 3.2.3 หน้า 70</td></tr>
+        <tr><td>วัสดุผิวผนัง</td><td>พื้นที่แยกตามชนิด ขนาด และแบบของวัสดุ หน่วย ม²</td><td>4.2 ข้อ 3.3 หน้า 70</td></tr>
+        <tr><td>วัสดุผิวพื้น</td><td>พื้นที่ตามแบบ จากริมขอบผนังถึงริมขอบผนัง แยกตามชนิด หน่วย ม²</td><td>4.2 ข้อ 4.2 หน้า 71</td></tr>
+        <tr><td>บัวเชิงผนัง</td><td>ความยาวตามแบบ แยกตามชนิด หน่วย ม.</td><td>4.2 ข้อ 4.3 หน้า 71</td></tr>
+        <tr><td>ฝ้าเพดาน</td><td>พื้นที่ตามระยะกว้าง × ยาวในแบบ หน่วย ม² ฝ้าต่างระดับหรือฝ้าซ่อนไฟคิดเป็นความยาว แยกตามความลึก บัวฝ้าวัดจากขอบผนังถึงขอบผนัง หน่วย ม.</td><td>4.2 ข้อ 2.1–2.3 หน้า 69–70</td></tr>
+        <tr><td>มุงหลังคา</td><td>พื้นที่ตามแนวลาดเอียงของหลังคา วัสดุมุงเผื่อแตกหักร้อยละ 3 สำหรับทรงจั่วและทรงเพิง ร้อยละ 5 สำหรับทรงปั้นหยา</td><td>4.2 ข้อ 1.1, 1.4 หน้า 69</td></tr>
+        <tr><td>แบบหล่อคอนกรีต</td><td>เนื้อที่แบบที่รองรับหรือห่อหุ้มคอนกรีต หน่วย ม² ไม่เผื่อ</td><td>4.1 ข้อ 3 หน้า 65</td></tr>
+        <tr><td>โครงหลังคาเหล็ก</td><td>ความยาวรวมแต่ละชนิด เผื่อร้อยละ 3 (ทรงปั้นหยาร้อยละ 5 ตามข้อ 6.3) แล้วคิดเป็นท่อนละ 6.00 ม.</td><td>4.1 ข้อ 6.2, 6.3 หน้า 67</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <details>
+    <summary>ที่มาของข้อมูล และสิ่งที่หน้านี้ไม่ได้ทำ</summary>
+    <ul>
+      <li>ตาราง Factor F: สิ่งที่ส่งมาด้วยตามหนังสือกรมบัญชีกลาง ด่วนที่สุด ที่ กค 0433.2/ว 481 ลงวันที่ 26 มิถุนายน 2569 จำนวน 48 ตาราง (4 กลุ่มงาน × 12 ตาราง) อัตราดอกเบี้ยเงินกู้ 6 % ต่อปี ภาษีมูลค่าเพิ่ม 7 % คัดลอกจากสำเนา PDF <a id="src-link" href="https://data.yotathai.org/downloads/w481-26-06-69-factorf-e172c9fe/228fe26f67-w481-26-06-69-factorf.pdf" rel="noopener" target="_blank">ที่รวบรวมไว้ที่ yotathai.com</a> ไฟล์เดียวกันทุกไบต์กับสำเนาที่งานพัสดุ มหาวิทยาลัยราชภัฏนครปฐมเผยแพร่ ข้อมูลที่หน้านี้ใช้อยู่ในไฟล์ <a href="data/boq-factor-f.json">data/boq-factor-f.json</a></li>
+      <li>ทุกช่องตัวเลข (5,184 ช่อง) อ่านจากชั้นข้อความของ PDF ด้วยโปรแกรมสองตัวแล้วได้ตรงกัน ทุกแถวผ่านการตรวจว่า Factor F เท่ากับ "รวมในรูป Factor" × 1.07 และเทียบภาพแถวแรก แถวกลาง แถวท้ายของทั้ง 48 ตารางกับหน้า PDF แล้ว</li>
+      <li>ตารางงานก่อสร้างทาง ตารางที่ 2/12 (ล่วงหน้า 0 % ประกันผลงาน 5 %) แถวค่างาน 180 ล้านบาท มีค่าต่ำกว่าแถว 190 ล้านบาทในช่อง "รวมในรูป Factor" ช่อง Factor F และช่อง Factor F ฝนชุก 1 (ช่อง Factor F ฝนชุก 2 ไม่ผิดแนวโน้ม) ซึ่งผิดจากแนวโน้มของตารางอื่น หน้านี้คัดลอกตามต้นฉบับโดยไม่แก้ และจะเตือนเมื่อค่างานอยู่ในช่วง 170–190 ล้านบาทของตารางนั้นและใช้ช่องที่ผิดแนวโน้ม</li>
+      <li>กฎการวัดและการเผื่อ: หลักเกณฑ์การคำนวณราคากลางงานก่อสร้างอาคาร ตามประกาศคณะกรรมการราคากลางและขึ้นทะเบียนผู้ประกอบการ เรื่อง หลักเกณฑ์และวิธีการกำหนดราคากลางงานก่อสร้าง ลงวันที่ 19 พฤษภาคม 2569 ตัวช่วยถอดปริมาณในหน้านี้จึงใช้กับงานอาคาร งานทาง สะพาน และชลประทานมีกฎการวัดของตนเอง</li>
+      <li>หน้านี้ไม่มีราคาวัสดุ ค่าแรง หรือบัญชีราคาต่อหน่วย ไม่คำนวณกรณีเงินกู้ผสมเงินงบประมาณ และไม่ได้ระบุรายชื่อจังหวัดฝนตกชุก</li>
+    </ul>
+  </details>
+
+  <footer class="site"><p>คำนวณในเบราว์เซอร์ของคุณ เป็นตัวช่วยประกอบการทำงาน ไม่ใช่ราคากลางที่รับรองแล้ว ให้ถือตามประกาศและหนังสือเวียนของกรมบัญชีกลางฉบับจริง</p><p><a href="./">หน้าแรก</a></p></footer>
+</div>
+
+<script id="boq-core">
+/* Calculation core: no DOM, so the same code is tested in Node. */
+const BOQ = (() => {
+  const EPS = 1e-9;
+  const round = (x, n) => { const k = 10 ** n; return Math.round((x + Math.sign(x) * EPS) * k) / k; };
+  const r2 = x => round(x, 2), r4 = x => round(x, 4);
+  /* Factor F keeps 4 decimals with the fifth cut off (not rounded), as both worked examples of the rules do. */
+  const cut4 = x => Math.floor(x * 1e4 + 1e-6) / 1e4;
+
+  // ---------------------------------------------------------------- Factor F (ว 481)
+  const findTable = (group, adv, ret) => group.tables.find(t => t.advance_pct === adv && t.retention_pct === ret);
+
+  /* col: 0 = รวมในรูป Factor, 1 = Factor F, 2 = ฝนชุก 1, 3 = ฝนชุก 2. costMb = ค่างานต้นทุน ล้านบาท.
+     Rule: at or below the first row -> first row; at or above a "≥" last row, or above a "> 500" last row -> last row;
+     between rows -> F = D − (D − E)(A − B)/(C − B), 4 decimals. */
+  function factorAt(group, table, costMb, col) {
+    const xs = group.cost_mb, rows = table.rows, n = xs.length;
+    if (!(costMb > 0) || !isFinite(costMb)) return null;
+    if (col >= rows[0].length) return null;
+    const top = group.last_row === "gt" ? n - 2 : n - 1;           // last row that carries its own cost value
+    if (costMb <= xs[0]) return { mode: costMb === xs[0] ? "exact" : "below", i: 0, value: rows[0][col] };
+    if (group.last_row === "gt" && costMb > xs[top]) return { mode: "above", i: n - 1, value: rows[n - 1][col] };
+    if (costMb >= xs[top]) return { mode: costMb === xs[top] ? "exact" : "above", i: top, value: rows[top][col] };
+    let i = 0;
+    while (xs[i + 1] <= costMb) i++;
+    if (xs[i] === costMb) return { mode: "exact", i, value: rows[i][col] };
+    const B = xs[i], C = xs[i + 1], D = rows[i][col], E = rows[i + 1][col];
+    const raw = D - (D - E) * (costMb - B) / (C - B);
+    return { mode: "interp", i, j: i + 1, B, C, D, E, raw, value: cut4(raw) };
+  }
+
+  /* Loan money that pays no VAT, in a rain area (road 12.5 (8) p.402, irrigation 15.6 (8) p.229):
+     the "Factor F ฝนชุก" value ÷ (1 + VAT). The fifth decimal is cut off, as in the worked example of the rules
+     (1.1665 ÷ 1.07 = 1.0901, not 1.0902). */
+  const exVatFactor = (factor, vatPct) => cut4(factor / (1 + vatPct / 100));
+
+  /* price = cost × factor (baht, 2 decimals). For budget money the part before VAT is price / 1.07. */
+  function price(costBaht, factor, withVat, vatPct) {
+    const total = r2(costBaht * factor);
+    const exVat = withVat ? r2(total / (1 + vatPct / 100)) : total;
+    return { total, exVat, vat: r2(total - exVat), indirect: r2(exVat - costBaht) };
+  }
+
+  // ---------------------------------------------------------------- rebar
+  const WASTE = { RB: { 6: 5, 9: 7, 12: 9, 15: 11, 19: 13, 25: 15, 28: 15, 32: 15 },
+                  DB: { 10: 7, 12: 9, 16: 11, 20: 13, 22: 15, 25: 15, 28: 15, 32: 15 } };
+  const unitWeight = d => round(Math.PI / 4 * d * d * 7850 / 1e6, 3);          // kg per metre
+  function rebarLine(size, length) {
+    const m = /^(RB|DB|SR|SD)\s*-?\s*(\d+)$/i.exec(String(size).trim());
+    if (!m) return { err: "ไม่รู้จักขนาดเหล็ก" };
+    const type = /^(RB|SR)$/i.test(m[1]) ? "RB" : "DB", d = Number(m[2]);
+    const waste = WASTE[type][d];
+    if (waste === undefined) return { err: `หลักเกณฑ์ไม่ได้กำหนดอัตราเผื่อของ ${type}${d}` };
+    if (!(length >= 0)) return { err: "ความยาวต้องเป็นตัวเลขไม่ติดลบ" };
+    const w = unitWeight(d), net = length * w;
+    return { size: type + d, length, w, net, waste, gross: net * (1 + waste / 100) };
+  }
+  const tieWire = netKg => netKg * 30 / 1000;
+
+  // ---------------------------------------------------------------- concrete
+  const concreteLine = (w, l, t, n = 1) => (w > 0 && l > 0 && t > 0 && n > 0) ? w * l * t * n : NaN;
+
+  // ---------------------------------------------------------------- formwork
+  function formwork({ area, beamLen = 0, slabArea = 0, A = null, B = null, C = null }) {
+    const plywood = area * 0.133, timber = area * 0.774, nails = area * 0.25;
+    const propsBeam = beamLen * 1.5, propsSlab = slabArea * 1.5;
+    const priced = A !== null && B !== null && C !== null;
+    return { plywood, timber, nails, propsBeam, propsSlab, props: Math.ceil(propsBeam + propsSlab - EPS),
+             pricePerM2: priced ? A * 0.133 + B * 0.774 + C * 0.25 : null,
+             material: priced ? A * plywood + B * timber + C * nails : null };
+  }
+
+  // ---------------------------------------------------------------- earthwork
+  function excavationLine(w, l, depth, n = 1) {
+    if (!(w > 0 && l > 0 && depth > 0 && n > 0)) return null;
+    if (depth <= 2) { const net = w * l * depth * n; return { deep: false, net, total: net * 1.30 }; }
+    const net = (w + 1.0) * (l + 1.0) * depth * n;
+    return { deep: true, net, total: net };
+  }
+  const backfill = (excavTotal, deduct) => excavTotal - deduct;
+  const fillWithAllowance = (vol, pct) => vol * (1 + pct / 100);
+
+  // ---------------------------------------------------------------- walls
+  function wallArea({ len, bays, col, height, beam, openings = 0 }) {
+    const L = len - bays * col, H = height - beam;
+    return { L, H, gross: L * H, net: L * H - openings };
+  }
+
+  return { round, r2, r4, findTable, factorAt, exVatFactor, price, WASTE, unitWeight, rebarLine, tieWire, concreteLine,
+           formwork, excavationLine, backfill, fillWithAllowance, wallArea };
+})();
+if (typeof module !== "undefined") module.exports = BOQ;
+</script>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmt = (v, n = 2) => BOQ.round(v, n).toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
+  const fmtF = v => v.toFixed(4);
+  const fmtMb = v => { const s = BOQ.round(v, 6).toLocaleString("en-US", { maximumFractionDigits: 6 }); return s; };
+  const parseNum = t => {
+    const c = String(t).trim().replace(/,/g, "");
+    return c !== "" && /^[-+]?\d*\.?\d+(e[-+]?\d+)?$/i.test(c) ? Number(c) : NaN;
+  };
+  const tsv = rows => rows.map(r => r.join("\t")).join("\n");
+  async function copy(text, btn) {
+    const old = btn.textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = "คัดลอกแล้ว"; }
+    catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      let done = false; try { done = document.execCommand("copy"); } catch (e2) {}
+      ta.remove();
+      btn.textContent = done ? "คัดลอกแล้ว" : "คัดลอกไม่ได้ ลองเลือกข้อความเอง";
+    }
+    setTimeout(() => { btn.textContent = old; }, 1600);
+  }
+  /* one line of pasted text -> { name, nums } ; cells split on tab / ; / 2+ spaces / a space before a number */
+  function splitLine(line) {
+    const parts = line.split(/[\t;]+|\s{2,}|\s+(?=[-+]?[\d.])/).map(p => p.trim()).filter(Boolean);
+    const nums = []; let name = "";
+    parts.forEach(p => { const v = parseNum(p); if (!isNaN(v)) nums.push(v); else name += (name ? " " : "") + p; });
+    if (nums.length === 5) name += (name ? " " : "") + nums.shift();      // a numeric name, e.g. "เสา 1" or "1"
+    return { name, nums };
+  }
+  const lines = id => $(id).value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+  // ================================================================ Factor F
+  const form = $("form");
+  const CIRC = "ว 481 ลงวันที่ 26 มิถุนายน 2569";
+  let DATA = null, lastF = null;
+  const pick = name => form.querySelector(`input[name="${name}"]:checked`).value;
+  const state = () => ({ group: pick("group"), adv: Number(pick("adv")), ret: Number(pick("ret")), rain: Number(pick("rain")), fund: pick("fund") });
+  try {
+    const s = JSON.parse(localStorage.getItem("boq-factor") || "{}");
+    [["g", s.group], ["adv", s.adv], ["ret", s.ret], ["rain", s.rain], ["fund", s.fund]].forEach(([p, v]) => {
+      if (v === undefined) return; const el = $(`${p}-${v}`); if (el) el.checked = true; });
+  } catch (e) { /* storage not available */ }
+
+  function clearResult(msg) {
+    lastF = null;
+    $("out-f").textContent = "–"; $("out-price").textContent = "–";
+    ["out-detail", "out-work", "out-sum-box", "out-sum-note", "out-info"].forEach(id => { $(id).hidden = true; });
+    const w = $("out-warn"); w.hidden = !msg; w.textContent = msg || "";
+    $("copy-f").disabled = true;
+  }
+
+  function renderTable(group, table, hit) {
+    const cols = group.rain_columns ? 4 : 2;
+    const heads = ["ค่างาน (ทุน) ล้านบาท", "รวมในรูป Factor", "Factor F", "Factor F ฝนชุก 1", "Factor F ฝนชุก 2"].slice(0, cols + 1);
+    $("tbl-head").innerHTML = "<tr>" + heads.map(h => `<th>${h}</th>`).join("") + "</tr>";
+    const n = group.cost_mb.length;
+    $("tbl-body").innerHTML = table.rows.map((r, i) => {
+      const lab = i === 0 ? "≤ " : (i === n - 1 ? (group.last_row === "gt" ? "> " : "≥ ") : "");
+      return `<tr${hit.includes(i) ? ' class="hit"' : ""}><td class="num">${lab}${group.cost_mb[i].toLocaleString("en-US")}</td>` +
+        r.map(v => `<td>${fmtF(v)}</td>`).join("") + "</tr>";
+    }).join("");
+    $("tbl-title").textContent = `ตารางที่ใช้: ตาราง Factor F ${group.name_th} ตารางที่ ${table.no}/12`;
+    $("tbl-sub").textContent = `อัตราเงินค่าจ้างล่วงหน้า ${table.advance_pct} % อัตราเงินประกันผลงาน ${table.retention_pct} % อัตราดอกเบี้ยเงินกู้ ${DATA.interest_pct} % ต่อปี ภาษีมูลค่าเพิ่ม ${DATA.vat_pct} % แถวที่มีเครื่องหมาย ▸ คือแถวที่ใช้คำนวณ`;
+    $("tbl-src").textContent = `ที่มา: สิ่งที่ส่งมาด้วยตามหนังสือกรมบัญชีกลาง ด่วนที่สุด ที่ ${DATA.circular} ลงวันที่ ${DATA.circular_date_th} (หน้า ${table.pdf_page} ของไฟล์ PDF)`;
+    const h = $("tbl-body").querySelector("tr.hit");
+    if (h) { const box = h.closest(".table-box"); box.scrollTop = Math.max(0, h.offsetTop - 80); }
+  }
+
+  function renderF() {
+    const st = state();
+    const rainy = st.group === "road" || st.group === "irrigation";
+    $("step-rain").hidden = !rainy;
+    $("no-fund").textContent = rainy ? "4" : "3"; $("no-cost").textContent = rainy ? "5" : "4";
+    try { localStorage.setItem("boq-factor", JSON.stringify(st)); } catch (e) { /* ignore */ }
+    const inp = $("in-cost"), cost = parseNum(inp.value), blank = inp.value.trim() === "";
+    inp.classList.toggle("bad", !blank && !(cost > 0));
+    $("cost-mb").textContent = cost > 0 ? `= ${fmtMb(cost / 1e6)} ล้านบาท` : "";
+    if (!DATA) return;
+    const group = DATA.groups.find(g => g.id === st.group), table = BOQ.findTable(group, st.adv, st.ret);
+    const loan = st.fund === "loan";
+    const rain = rainy ? st.rain : 0;
+    /* loan money in a rain area: not the "รวมในรูป Factor" column but the rain column ÷ (1 + VAT) — road 12.5 (8), irrigation 15.6 (8) */
+    const loanRain = loan && rain > 0;
+    const col = loan && !loanRain ? 0 : 1 + rain;
+    const vatDiv = (1 + DATA.vat_pct / 100).toFixed(2);
+    const rainName = ["Factor F", "Factor F ฝนชุก 1", "Factor F ฝนชุก 2"][rain];
+    const colName = loanRain ? `${rainName} ÷ ${vatDiv}` : (loan ? "รวมในรูป Factor" : rainName);
+    $("out-pill").textContent = `${group.name_th} · ${table.no}/12`;
+    $("out-fk").textContent = `${colName} — ${CIRC}`;
+
+    if (blank) { renderTable(group, table, []); return clearResult("กรอกค่างานต้นทุนในขั้นสุดท้าย แล้วผลจะขึ้นที่นี่ทันที"); }
+    if (isNaN(cost)) { renderTable(group, table, []); return clearResult("ค่างานต้นทุนต้องเป็นตัวเลขเท่านั้น เช่น 11,000,000.00"); }
+    if (cost <= 0) { renderTable(group, table, []); return clearResult("ค่างานต้นทุนต้องมากกว่าศูนย์"); }
+
+    const A = cost / 1e6, xs = group.cost_mb, n = xs.length;
+    const ft = BOQ.factorAt(group, table, A, col), fx = BOQ.factorAt(group, table, A, 0), fv = BOQ.factorAt(group, table, A, 1);
+    const f = loanRain ? { ...ft, value: BOQ.exVatFactor(ft.value, DATA.vat_pct) } : ft;      // ft = value read from the table
+    const p = BOQ.price(cost, f.value, !loan, DATA.vat_pct);
+    lastF = { st, group, table, cost, f, p, colName };
+    $("out-f").textContent = fmtF(f.value);
+    const [b0, b1] = fmt(p.total).split(".");
+    $("out-price").innerHTML = `${b0}<small>.${b1} บาท</small>`;
+    $("copy-f").disabled = false;
+
+    const lastLab = (group.last_row === "gt" ? "> " : "≥ ") + xs[n - 1].toLocaleString("en-US");
+    const info = $("out-info"), warn = $("out-warn"), work = $("out-work");
+    warn.hidden = true; info.hidden = true;
+    let rowText, hit, workHtml = "";
+    if (f.mode === "interp") {
+      hit = [f.i, f.j];
+      rowText = `แถว ${f.B.toLocaleString("en-US")} และ ${f.C.toLocaleString("en-US")} ล้านบาท (เทียบอัตราส่วน)`;
+      workHtml = `A = ${fmtMb(A)} &nbsp; B = ${f.B} &nbsp; C = ${f.C} &nbsp; D = ${fmtF(f.D)} &nbsp; E = ${fmtF(f.E)}<br>` +
+        `F = D − (D − E) × (A − B) / (C − B)<br>` +
+        `&nbsp; = ${fmtF(f.D)} − (${fmtF(f.D)} − ${fmtF(f.E)}) × (${fmtMb(A)} − ${f.B}) / (${f.C} − ${f.B})<br>` +
+        `&nbsp; = ${f.raw.toFixed(6)} → <b>${fmtF(ft.value)}</b> (ตัดทศนิยมตำแหน่งที่ 5 ทิ้ง)`;
+    } else {
+      hit = [f.i];
+      if (f.mode === "below") {
+        rowText = `แถวแรก ≤ ${xs[0]} ล้านบาท (ไม่เทียบอัตราส่วน)`;
+        info.hidden = false; info.textContent = `ค่างานต้นทุนต่ำกว่าแถวแรกของตาราง (≤ ${xs[0]} ล้านบาท) จึงใช้ค่าของแถวแรกตามเครื่องหมาย ≤ ในตาราง`;
+      } else if (f.mode === "above") {
+        rowText = `แถวสุดท้าย ${lastLab} ล้านบาท (ไม่เทียบอัตราส่วน)`;
+        info.hidden = false; info.textContent = `ค่างานต้นทุนเกินช่วงของตาราง จึงใช้ค่าของแถวสุดท้าย (${lastLab} ล้านบาท) ตามเครื่องหมายในตาราง`;
+      } else rowText = `แถว ${(f.i === 0 ? "≤ " : (f.i === n - 1 ? "≥ " : "")) + xs[f.i].toLocaleString("en-US")} ล้านบาท (ตรงแถวพอดี)`;
+    }
+    if (loanRain) workHtml += (workHtml ? "<br>" : "") +
+      `เงินกู้ที่ไม่ต้องชำระ VAT ในพื้นที่ฝนชุก: ${rainName} ÷ ${vatDiv}<br>` +
+      `&nbsp; = ${fmtF(ft.value)} ÷ ${vatDiv} = ${(ft.value / Number(vatDiv)).toFixed(6)} → <b>${fmtF(f.value)}</b> (ตัดทศนิยมตำแหน่งที่ 5 ทิ้ง ตามตัวอย่างในหลักเกณฑ์)`;
+    work.hidden = !workHtml; work.innerHTML = workHtml;
+    /* a row the source prints out of trend (kept as printed): warn whenever that row is used in a column that is out of trend */
+    const an = (DATA.source_anomalies || []).find(a => a.group === group.id && a.table_no === table.no && a.column === col && hit.some(i => xs[i] === a.cost_mb[0]));
+    if (an) { warn.hidden = false; warn.textContent = `ตารางต้นฉบับ (${group.name_th} ตารางที่ ${table.no}/12) ช่อง ${["รวมในรูป Factor", "Factor F", "Factor F ฝนชุก 1", "Factor F ฝนชุก 2"][col]} แถว ${an.cost_mb[0]} ล้านบาทมีค่าต่ำกว่าแถว ${an.cost_mb[1]} ล้านบาท ซึ่งผิดแนวโน้มของตาราง หน้านี้ใช้ตัวเลขตามต้นฉบับ ควรตรวจกับหนังสือเวียนฉบับจริงหรือสอบถามกรมบัญชีกลางก่อนใช้`; }
+
+    $("out-detail").hidden = false;
+    $("out-facts").innerHTML = `
+      <dt>ตารางที่ใช้</dt><dd>ตาราง Factor F ${esc(group.name_th)} ตารางที่ ${table.no}/12 — ${CIRC}</dd>
+      <dt>เงื่อนไข</dt><dd>ล่วงหน้า ${table.advance_pct} % · ประกันผลงาน ${table.retention_pct} % · ดอกเบี้ย ${DATA.interest_pct} % · VAT ${DATA.vat_pct} %</dd>
+      <dt>ช่องที่ใช้</dt><dd>${esc(colName)}</dd>
+      <dt>แถวที่ใช้</dt><dd>${rowText}</dd>
+      <dt>ค่างานต้นทุน A</dt><dd class="num">${fmtMb(A)} ล้านบาท</dd>
+      <dt>รวมในรูป Factor</dt><dd class="num">${fmtF(fx.value)} <span class="hint">(ไม่รวม VAT)</span></dd>
+      ${loan ? "" : `<dt>Factor F</dt><dd class="num">${fmtF(fv.value)} <span class="hint">(รวม VAT กรณีปกติ)</span></dd>`}
+      ${loanRain ? `<dt>${esc(rainName)}</dt><dd class="num">${fmtF(ft.value)} <span class="hint">(รวม VAT ก่อนหารด้วย ${vatDiv})</span></dd>
+      <dt>ค่าที่ใช้คำนวณ</dt><dd class="num">${fmtF(f.value)} <span class="hint">(${esc(colName)} ไม่รวม VAT)</span></dd>` : ""}`;
+
+    $("out-sum-box").hidden = false; $("out-sum-note").hidden = false;
+    $("out-sum").innerHTML = loan ? `
+      <tr><td>ค่างานต้นทุน</td><td>${fmt(cost)}</td></tr>
+      <tr><td>ค่าอำนวยการ ดอกเบี้ย และกำไร (รวมกัน)</td><td>${fmt(p.indirect)}</td></tr>
+      <tr><td>ภาษีมูลค่าเพิ่ม (ไม่ต้องชำระ)</td><td>${fmt(0)}</td></tr>
+      <tr class="total"><td>ค่าก่อสร้าง = ค่างานต้นทุน × ${fmtF(f.value)}</td><td>${fmt(p.total)}</td></tr>` : `
+      <tr><td>ค่างานต้นทุน</td><td>${fmt(cost)}</td></tr>
+      <tr><td>ค่าอำนวยการ ดอกเบี้ย และกำไร (รวมกัน) = ค่าก่อสร้างก่อน VAT − ค่างานต้นทุน</td><td>${fmt(p.indirect)}</td></tr>
+      <tr><td>ค่าก่อสร้างก่อน VAT = ค่าก่อสร้าง ÷ 1.07</td><td>${fmt(p.exVat)}</td></tr>
+      <tr><td>ภาษีมูลค่าเพิ่ม ${DATA.vat_pct} %</td><td>${fmt(p.vat)}</td></tr>
+      <tr class="total"><td>ค่าก่อสร้าง = ค่างานต้นทุน × ${fmtF(f.value)}</td><td>${fmt(p.total)}</td></tr>`;
+    renderTable(group, table, hit);
+    if (window.FX) FX.enter($("out-detail"));
+  }
+
+  $("copy-f").addEventListener("click", e => {
+    if (!lastF) return;
+    const { group, table, cost, f, p, colName } = lastF;
+    copy(tsv([["กลุ่มงาน", "ตารางที่", "เงินล่วงหน้า %", "ประกันผลงาน %", "ช่อง", "ค่างานต้นทุน (บาท)", "Factor F", "ค่าก่อสร้าง (บาท)", "ที่มา"],
+      [group.name_th, `${table.no}/12`, table.advance_pct, table.retention_pct, colName, cost.toFixed(2), fmtF(f.value), p.total.toFixed(2), `${DATA.circular} ลงวันที่ ${DATA.circular_date_th}`]]), e.currentTarget);
+  });
+  form.addEventListener("submit", e => e.preventDefault());
+  form.addEventListener("change", renderF);
+  $("in-cost").addEventListener("input", () => { $("example-tag").hidden = true; renderF(); });
+  $("in-cost").addEventListener("blur", () => { const v = parseNum($("in-cost").value); if (v > 0) $("in-cost").value = fmt(v); });
+
+  fetch("data/boq-factor-f.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(j => { DATA = j; renderF(); })
+    .catch(() => {
+      $("tbl-sub").textContent = ""; $("tbl-body").innerHTML = '<tr class="bad"><td colspan="5">โหลดตาราง Factor F ไม่ได้ (data/boq-factor-f.json) ลองโหลดหน้านี้ใหม่ ถ้าเปิดจากไฟล์ในเครื่องต้องเปิดผ่านเว็บเซิร์ฟเวอร์</td></tr>';
+      clearResult("โหลดตาราง Factor F ไม่ได้ จึงยังคำนวณไม่ได้");
+    });
+  renderF();
+
+  // ================================================================ rebar
+  let rbRows = [];
+  function renderRebar() {
+    let net = 0, gross = 0, ok = 0;
+    rbRows = lines("rb-in").map((line, i) => {
+      const m = /^((?:RB|DB|SR|SD)\s*-?\s*\d+)[\s;:]+(\S.*)$/i.exec(line);
+      const r = m ? BOQ.rebarLine(m[1], parseNum(m[2].replace(/\s*(ม\.?|m)$/i, ""))) : { err: "ต้องมีขนาดและความยาว เช่น DB12 350" };
+      if (r.err) return { name: line, err: r.err };
+      ok++; net += r.net; gross += r.gross; return r;
+    });
+    $("rb-out").innerHTML = (rbRows.map(r => r.err
+      ? `<tr class="bad"><td>${esc(r.name)}</td><td colspan="5">${esc(r.err)}</td></tr>`
+      : `<tr><td class="num">${r.size}</td><td>${fmt(r.length)}</td><td>${r.w.toFixed(3)}</td><td>${fmt(r.net)}</td><td>${r.waste} %</td><td>${fmt(r.gross)}</td></tr>`).join("") +
+      (ok ? `<tr><td class="l"><b>รวม</b></td><td></td><td></td><td><b>${fmt(net)}</b></td><td></td><td><b>${fmt(gross)}</b></td></tr>
+             <tr><td class="l" colspan="5">ลวดผูกเหล็ก 30 กก. ต่อเหล็ก 1,000 กก. (คิดจากน้ำหนักก่อนเผื่อ)</td><td>${fmt(BOQ.tieWire(net))}</td></tr>` : ""))
+      || `<tr><td colspan="6" class="empty">วางรายการเหล็กในช่องด้านซ้าย</td></tr>`;
+    const bad = rbRows.length - ok;
+    $("rb-note").textContent = `${ok} รายการ` + (bad ? ` · ${bad} บรรทัดอ่านไม่ได้` : "");
+    rbRows.net = net; rbRows.gross = gross;
+  }
+  $("rb-in").addEventListener("input", renderRebar);
+  $("rb-copy").addEventListener("click", e => copy(tsv([["ขนาด", "ยาว (ม.)", "กก./ม.", "น้ำหนัก (กก.)", "เผื่อ %", "รวมเผื่อ (กก.)"],
+    ...rbRows.filter(r => !r.err).map(r => [r.size, r.length.toFixed(2), r.w.toFixed(3), r.net.toFixed(2), r.waste, r.gross.toFixed(2)]),
+    ["รวม", "", "", (rbRows.net || 0).toFixed(2), "", (rbRows.gross || 0).toFixed(2)],
+    ["ลวดผูกเหล็ก", "", "", "", "", BOQ.tieWire(rbRows.net || 0).toFixed(2)]]), e.currentTarget));
+
+  // ================================================================ concrete
+  let ccRows = [];
+  function renderConc() {
+    let sum = 0, ok = 0;
+    ccRows = lines("cc-in").map((line, i) => {
+      let { name, nums } = splitLine(line);
+      if (nums.length === 5 && !name) name = String(nums.shift());
+      if (nums.length < 3 || nums.length > 4) return { name: name || line, err: "ต้องมี กว้าง ยาว หนาหรือสูง และจำนวน (ถ้ามี)" };
+      const [w, l, t, n = 1] = nums, v = BOQ.concreteLine(w, l, t, n);
+      if (isNaN(v)) return { name: name || line, err: "ขนาดและจำนวนต้องมากกว่าศูนย์" };
+      ok++; sum += BOQ.r2(v); return { name: name || String(i + 1), w, l, t, n, v };
+    });
+    $("cc-out").innerHTML = (ccRows.map(r => r.err
+      ? `<tr class="bad"><td>${esc(r.name)}</td><td colspan="5">${esc(r.err)}</td></tr>`
+      : `<tr><td class="l">${esc(r.name)}</td><td>${fmt(r.w)}</td><td>${fmt(r.l)}</td><td>${fmt(r.t)}</td><td>${r.n.toLocaleString("en-US")}</td><td>${fmt(r.v)}</td></tr>`).join("") +
+      (ok ? `<tr><td class="l" colspan="5"><b>รวมปริมาตรคอนกรีต (ไม่เผื่อ)</b></td><td><b>${fmt(sum)}</b></td></tr>` : ""))
+      || `<tr><td colspan="6" class="empty">วางรายการชิ้นส่วนในช่องด้านซ้าย</td></tr>`;
+    const bad = ccRows.length - ok;
+    $("cc-note").textContent = `${ok} รายการ` + (bad ? ` · ${bad} บรรทัดอ่านไม่ได้` : "");
+    ccRows.sum = sum;
+  }
+  $("cc-in").addEventListener("input", renderConc);
+  $("cc-copy").addEventListener("click", e => copy(tsv([["ชิ้นส่วน", "กว้าง", "ยาว", "หนา/สูง", "จำนวน", "ปริมาตร (ม3)"],
+    ...ccRows.filter(r => !r.err).map(r => [r.name, r.w, r.l, r.t, r.n, r.v.toFixed(2)]), ["รวม", "", "", "", "", (ccRows.sum || 0).toFixed(2)]]), e.currentTarget));
+
+  // ================================================================ formwork
+  const numField = (id, { optional = false, zeroOk = true } = {}) => {
+    const el = $(id), raw = el.value.trim(), v = parseNum(raw);
+    const bad = raw === "" ? !optional : (isNaN(v) || v < 0 || (!zeroOk && v === 0));
+    el.classList.toggle("bad", bad && raw !== "");
+    return { v: raw === "" ? null : v, bad, blank: raw === "" };
+  };
+  function renderForm() {
+    const a = numField("fw-area", { zeroOk: false }), b = numField("fw-beam", { optional: true }), s = numField("fw-slab", { optional: true });
+    const A = numField("fw-a", { optional: true }), B = numField("fw-b", { optional: true }), C = numField("fw-c", { optional: true });
+    const warn = $("fw-warn");
+    if ([a, b, s, A, B, C].some(x => x.bad)) {
+      warn.hidden = false; warn.textContent = a.blank ? "กรอกเนื้อที่แบบหล่อ (ม²)" : "ค่าที่กรอกต้องเป็นตัวเลขไม่ติดลบ และเนื้อที่แบบหล่อต้องมากกว่าศูนย์";
+      $("fw-out").innerHTML = ""; $("fw-note").textContent = ""; return;
+    }
+    warn.hidden = true;
+    const prices = [A, B, C].filter(x => !x.blank).length;
+    const r = BOQ.formwork({ area: a.v, beamLen: b.v || 0, slabArea: s.v || 0, A: prices === 3 ? A.v : null, B: prices === 3 ? B.v : null, C: prices === 3 ? C.v : null });
+    $("fw-out").innerHTML = `
+      <tr><td>ไม้อัดดำ หนา 20 มม.</td><td>0.133 แผ่น/ม²</td><td>${fmt(r.plywood)}</td><td class="l">แผ่น</td></tr>
+      <tr><td>ไม้ยาง 1½"×3"</td><td>0.774 ลบ.ฟ./ม²</td><td>${fmt(r.timber)}</td><td class="l">ลบ.ฟ.</td></tr>
+      <tr><td>ตะปูตอกไม้ 3"</td><td>0.25 กก./ม²</td><td>${fmt(r.nails)}</td><td class="l">กก.</td></tr>
+      <tr><td>ไม้ค้ำยันท้องคาน</td><td>1.5 ท่อน/ม.</td><td>${fmt(r.propsBeam)}</td><td class="l">ท่อน</td></tr>
+      <tr><td>ไม้ค้ำยันท้องพื้น</td><td>1.5 ท่อน/ม²</td><td>${fmt(r.propsSlab)}</td><td class="l">ท่อน</td></tr>
+      <tr class="total"><td>ไม้ค้ำยันรวม (ปัดขึ้นเป็นท่อนเต็ม)</td><td></td><td>${r.props.toLocaleString("en-US")}</td><td class="l">ท่อน</td></tr>` +
+      (r.pricePerM2 !== null ? `
+      <tr><td>ราคาไม้แบบต่อ 1 ม² = A(0.133) + B(0.774) + C(0.25)</td><td></td><td>${fmt(r.pricePerM2)}</td><td class="l">บาท/ม²</td></tr>
+      <tr class="total"><td>ค่าวัสดุไม้แบบรวม (ไม่รวมไม้ค้ำยันและค่าแรง)</td><td></td><td>${fmt(r.material)}</td><td class="l">บาท</td></tr>` : "");
+    $("fw-note").textContent = (prices > 0 && prices < 3 ? "ใส่ราคา A, B, C ให้ครบทั้งสามช่องเพื่อคำนวณราคาไม้แบบ " : "") +
+      "ค่าแรงแบบหล่อคิดจากเนื้อที่แบบเต็ม เป็นรายการแยก";
+  }
+  ["fw-area", "fw-beam", "fw-slab", "fw-a", "fw-b", "fw-c"].forEach(id => $(id).addEventListener("input", renderForm));
+
+  // ================================================================ earthwork
+  function renderEarth() {
+    let sum = 0, ok = 0;
+    const rows = lines("ex-in").map((line, i) => {
+      let { name, nums } = splitLine(line);
+      if (nums.length === 5 && !name) name = String(nums.shift());
+      if (nums.length < 3 || nums.length > 4) return { name: name || line, err: "ต้องมี กว้าง ยาว ความลึก และจำนวน (ถ้ามี)" };
+      const [w, l, d, n = 1] = nums, r = BOQ.excavationLine(w, l, d, n);
+      if (!r) return { name: name || line, err: "ขนาด ความลึก และจำนวนต้องมากกว่าศูนย์" };
+      ok++; sum += BOQ.r2(r.total); return { name: name || String(i + 1), w, l, d, n, ...r };
+    });
+    $("ex-out").innerHTML = (rows.map(r => r.err
+      ? `<tr class="bad"><td>${esc(r.name)}</td><td colspan="6">${esc(r.err)}</td></tr>`
+      : `<tr><td class="l">${esc(r.name)}</td><td>${fmt(r.w)}</td><td>${fmt(r.l)}</td><td>${fmt(r.d)}</td><td>${r.n.toLocaleString("en-US")}</td>
+         <td class="l">${r.deep ? "ลึก > 2 ม. เผื่อข้างละ 0.50 ม." : "ลึก ≤ 2 ม. × 1.30"}</td><td>${fmt(r.total)}</td></tr>`).join("") +
+      (ok ? `<tr><td class="l" colspan="6"><b>รวมดินขุดทั้งหมด</b></td><td><b>${fmt(sum)}</b></td></tr>` : ""))
+      || `<tr><td colspan="7" class="empty">วางรายการฐานรากในช่องด้านซ้าย</td></tr>`;
+    const ded = numField("ex-ded", { optional: true }), vol = numField("fl-vol", { optional: true });
+    const pct = Number($("fl-mat").value), warn = $("ex-warn");
+    let html = "", msg = "";
+    if (ok && !ded.bad) {
+      const bf = BOQ.backfill(sum, ded.v || 0);
+      html += `<dt>ดินขุดทั้งหมด</dt><dd class="num">${fmt(sum)} ม³</dd>
+        <dt>หักฐานรากและเสาตอม่อ</dt><dd class="num">${fmt(ded.v || 0)} ม³</dd>
+        <dt>ดินถมคืน</dt><dd class="num"><b>${fmt(bf)}</b> ม³</dd>`;
+      if (bf < 0) msg = "ปริมาตรที่หักมากกว่าดินขุดทั้งหมด ตรวจตัวเลขอีกครั้ง";
+    } else if (ded.bad) msg = "ปริมาตรฐานรากและเสาตอม่อต้องเป็นตัวเลขไม่ติดลบ";
+    if (!vol.bad && vol.v !== null) html += `<dt>วัสดุรองพื้นหรือถม รวมเผื่อ ${pct} %</dt><dd class="num">${fmt(vol.v)} × ${(1 + pct / 100).toFixed(2)} = <b>${fmt(BOQ.fillWithAllowance(vol.v, pct))}</b> ม³</dd>`;
+    else if (vol.bad) msg = msg || "ปริมาตรวัสดุรองพื้นต้องเป็นตัวเลขไม่ติดลบ";
+    $("ex-facts").innerHTML = html;
+    warn.hidden = !msg; warn.textContent = msg;
+  }
+  ["ex-in", "ex-ded", "fl-vol"].forEach(id => $(id).addEventListener("input", renderEarth));
+  $("fl-mat").addEventListener("change", renderEarth);
+
+  // ================================================================ wall
+  function renderWall() {
+    const f = { len: numField("wl-len", { zeroOk: false }), bays: numField("wl-bay", { zeroOk: false }), col: numField("wl-col"),
+                height: numField("wl-h", { zeroOk: false }), beam: numField("wl-beam"), openings: numField("wl-open", { optional: true }) };
+    const warn = $("wl-warn"), work = $("wl-work");
+    const stop = msg => { warn.hidden = false; warn.textContent = msg; $("wl-facts").innerHTML = ""; work.hidden = true; };
+    if (Object.values(f).some(x => x.bad)) return stop("กรอกตัวเลขให้ครบทุกช่อง ค่าต้องไม่ติดลบ ความยาว ความสูง และจำนวนช่วงเสาต้องมากกว่าศูนย์");
+    if (!Number.isInteger(f.bays.v)) { $("wl-bay").classList.add("bad"); return stop("จำนวนช่วงเสาต้องเป็นจำนวนเต็ม"); }
+    const v = { len: f.len.v, bays: f.bays.v, col: f.col.v, height: f.height.v, beam: f.beam.v, openings: f.openings.v || 0 };
+    const r = BOQ.wallArea(v);
+    if (r.L <= 0 || r.H <= 0) return stop("ความยาวหรือความสูงสุทธิไม่เป็นบวก ตรวจหน้ากว้างเสาและความลึกคาน");
+    if (r.net < 0) return stop("พื้นที่ช่องเปิดมากกว่าพื้นที่ผนัง ตรวจตัวเลขอีกครั้ง");
+    warn.hidden = true;
+    $("wl-facts").innerHTML = `
+      <dt>ความยาวผนังสุทธิ</dt><dd class="num">${fmt(v.len)} − ${v.bays} × ${fmt(v.col)} = ${fmt(r.L)} ม.</dd>
+      <dt>ความสูงผนังสุทธิ</dt><dd class="num">${fmt(v.height)} − ${fmt(v.beam)} = ${fmt(r.H)} ม.</dd>
+      <dt>พื้นที่ก่อนหักช่องเปิด</dt><dd class="num">${fmt(r.gross)} ม²</dd>
+      <dt>หักช่องเปิด</dt><dd class="num">${fmt(v.openings)} ม²</dd>
+      <dt>พื้นที่ผนังสุทธิ</dt><dd class="num"><b>${fmt(r.net)}</b> ม²</dd>
+      <dt>ฉาบปูน 1 ด้าน / 2 ด้าน</dt><dd class="num">${fmt(r.net)} / ${fmt(r.net * 2)} ม²</dd>`;
+    work.hidden = false;
+    work.innerHTML = `(${fmt(v.len)} − ${v.bays} × ${fmt(v.col)}) × (${fmt(v.height)} − ${fmt(v.beam)}) − ${fmt(v.openings)} = <b>${fmt(r.net)}</b> ม²`;
+  }
+  ["wl-len", "wl-bay", "wl-col", "wl-h", "wl-beam", "wl-open"].forEach(id => $(id).addEventListener("input", renderWall));
+
+  renderRebar(); renderConc(); renderForm(); renderEarth(); renderWall();
+})();
+</script>
+
+<script>
+/* Presentation only: copies the two result figures into the phone summary bar whenever the result sheet changes. */
+(() => {
+  const f = document.getElementById("out-f"), p = document.getElementById("out-price");
+  const pf = document.getElementById("peek-f"), pp = document.getElementById("peek-p");
+  if (!f || !p || !pf || !pp) return;
+  const sync = () => { pf.textContent = f.textContent; pp.textContent = p.textContent; };
+  new MutationObserver(sync).observe(f.parentNode.parentNode, { childList: true, characterData: true, subtree: true });
+  sync();
+})();
+</script>
+</body>
+</html>
