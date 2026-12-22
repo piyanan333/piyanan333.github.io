@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d171a" media="(prefers-color-scheme: dark)">
 <meta name="description" content="แผนที่ความลึกทะเลอ่าวไทยและทะเลอันดามันจากกริดโลก ETOPO 2022 แตะเพื่ออ่านความลึก ลากเส้นเพื่อดูหน้าตัดความลึก ดาวน์โหลด CSV ใช้สำหรับวางแผนเบื้องต้น ไม่ใช้เดินเรือหรือออกแบบ">
 <title>ระดับความลึกทะเล</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,37 +14,20 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="stylesheet" href="site.css">
 <style>
-/* Layout: depth map on the left (sticky on wide screens) with its tool strip; readout, profile and sources on the right.
-   The depth layers sit in their own Leaflet pane, so the grey filter that site.css puts on the base tiles does not touch them. */
-.wrap { max-width: 1320px; }
-.layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-.side { display: grid; gap: 20px; min-width: 0; }
-@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
-
-/* map inside a chart neatline (double border) */
-.map-box {
-  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); margin: 4px;
-  background: var(--panel); border: 1px solid var(--rule); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--rule);
-}
+/* Layout: depth map on the left with its tool strip; readout, profile and sources on the right (frame shared in
+   site.css, "map pages"). The depth layers sit in their own Leaflet pane, so the grey filter that site.css puts on
+   the base tiles does not touch them. */
+.side { gap: 20px; }
 .map-inner { position: relative; }
-#map { height: calc(100vh - 150px); max-height: 820px; min-height: 420px; z-index: 0; cursor: crosshair; }
-@media (max-width: 900px) { .map-box { position: relative; top: 0; } #map { height: 62vh; min-height: 360px; } }
-.map-caption {
-  position: absolute; left: 66px; top: 10px; z-index: 500; max-width: calc(100% - 80px);
-  background: var(--panel); border: 1px solid var(--rule); padding: 5px 12px; font-size: .86rem; pointer-events: none;
-}
-.map-caption b { font-weight: 600; }
-.legend {
-  position: absolute; right: 10px; bottom: 26px; z-index: 500; background: var(--panel); border: 1px solid var(--rule);
-  padding: 8px 12px; font-size: .8rem; display: grid; gap: 2px;
-}
-.legend b { font-weight: 600; }
-.legend span { display: flex; align-items: center; gap: 7px; font-family: var(--font-num); }
-.legend i { width: 18px; height: 11px; display: inline-block; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+#map { height: calc(100vh - 150px); max-height: 820px; min-height: 420px; cursor: crosshair; }
+@media (max-width: 900px) { #map { height: 62vh; min-height: 360px; } }
+.map-caption b { font-size: inherit; }
+:where(.map-box) .legend span { font-family: var(--font-num); }
+:where(.map-box) .legend i { width: 18px; height: 11px; border: 0; border-radius: 0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); }
 .legend i.tid { background: #000; }
 @media (max-width: 560px) {
-  .map-caption { left: 10px; top: auto; bottom: 30px; max-width: calc(100% - 20px); }
-  .legend { position: static; border: 0; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .map-caption { bottom: 30px; }
+  :where(.map-box) .legend { position: static; border: 0; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .legend b { flex-basis: 100%; }
 }
 
@@ -80,16 +65,17 @@
 .src p { max-width: 86ch; color: var(--muted); overflow-wrap: anywhere; }
 .src p b { color: var(--ink); font-weight: 600; }
 
-/* map marks */
-.leaflet-tooltip.dep-tip { font: 600 .82rem var(--font-num); padding: 2px 8px; border-radius: 0; border: 1px solid #13232a; box-shadow: none; color: #13232a; background: #fdfcf8; }
+/* map marks: depth labels in mono; drawn vertices carry the magenta position mark */
+.leaflet-tooltip.dep-tip { font-family: var(--font-num); padding: 2px 8px; }
 .leaflet-tooltip.dep-tip::before { display: none; }
-.vtx { background: #a01a58; color: #fff; font: 600 11px/18px var(--font-num); text-align: center; border: 1px solid #fff; box-shadow: 0 0 0 1px #13232a; }
+.vtx { background: var(--mark); color: var(--bg); font: 600 11px/18px var(--font-num); text-align: center; border: 1px solid var(--panel); box-shadow: 0 0 0 1px var(--ink); }
 </style>
 <link rel="stylesheet" href="fx.css">
 <script src="fx.js" defer></script>
 </head>
 <body>
-<div class="wrap">
+<a class="skip" href="#content">ข้ามไปที่เนื้อหา</a>
+<div class="wrap maps">
   <nav class="site" aria-label="เมนูเว็บไซต์">
     <span class="brand">เครื่องมืองานวิศวกรรม</span>
     <a href="./">หน้าแรก</a>
@@ -101,10 +87,11 @@
     <a href="boq.html">BOQ</a>
   </nav>
 
-  <header class="page">
+  <main class="contents">
+  <header id="content" tabindex="-1" class="page">
     <span class="tag">ETOPO 2022 · 15 arc-second grid · zero = EGM2008 geoid ≈ MSL · <b>not for navigation</b></span>
     <h1>ระดับความลึกทะเล</h1>
-    <p class="sub">ความลึกของอ่าวไทยและทะเลอันดามันจากกริดโลกความละเอียดประมาณ 460 เมตร แตะแผนที่เพื่ออ่านความลึก หรือลากเส้นเพื่อดูหน้าตัดความลึกตามระยะทางและดาวน์โหลดเป็น CSV ใช้สำหรับวางแผนเบื้องต้นเท่านั้น</p>
+    <p class="sub">ความลึกของอ่าวไทยและทะเลอันดามันจากกริดโลกความละเอียดประมาณ 460 เมตร อ่านค่าเป็นจุด หรือลากเส้นดูหน้าตัดและดาวน์โหลดเป็น CSV ใช้วางแผนเบื้องต้นเท่านั้น</p>
   </header>
 
   <details class="notice" open><summary><b>ห้ามใช้เดินเรือ และห้ามใช้เป็นค่าออกแบบ</b></summary><p>ค่าในหน้านี้มาจากกริดโลกที่พื้นที่ส่วนใหญ่ของอ่าวไทยได้จากการประมาณค่า ไม่ได้มาจากการหยั่งน้ำจริง ห้ามใช้คำนวณระยะใต้ท้องเรือ (under-keel clearance) ปริมาณขุดลอก ระดับพื้นทะเลสำหรับความยาวเสาเข็ม หรือความลึกหน้าท่า งานเดินเรือและงานออกแบบต้องใช้แผนที่เดินเรือของ<a href="https://www.hydro.navy.mi.th/" target="_blank" rel="noopener">กรมอุทกศาสตร์ กองทัพเรือ</a> หรือผลสำรวจหยั่งน้ำของพื้นที่นั้น</p></details>
@@ -197,6 +184,8 @@
       <p><b>กรมอุทกศาสตร์ กองทัพเรือ</b> — แผนที่เดินเรือและ ENC เป็นข้อมูลทางการ มีลิขสิทธิ์ ต้องจัดหาจากกรมฯ: <a href="https://www.hydro.navy.mi.th/" target="_blank" rel="noopener">hydro.navy.mi.th</a></p>
       <p><b>กรมทรัพยากรทางทะเลและชายฝั่ง</b> — เส้นชั้นความลึกพื้นท้องทะเล มาตราส่วน 1:50,000 ดูได้ในระบบแผนที่ของกรมฯ: <a href="https://marinemap.dmcr.go.th/" target="_blank" rel="noopener">marinemap.dmcr.go.th</a></p></div>
   </section>
+
+  </main>
 
   <footer class="site"><p>อ่านค่าจากบริการของ NOAA และ GEBCO โดยตรงในเบราว์เซอร์ของคุณ ใช้ประกอบการวางแผนเบื้องต้น ไม่ใช้เดินเรือหรือออกแบบ</p><p><a href="./">หน้าแรก</a></p></footer>
 </div>

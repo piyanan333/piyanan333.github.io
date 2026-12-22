@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d171a" media="(prefers-color-scheme: dark)">
 <meta name="description" content="เลือกสถานีตรวจอากาศในประเทศไทยจากแผนที่ ทุกสถานีที่มีใน Meteostat เพื่อดูลมและอากาศรายชั่วโมง">
 <title>สถานีลมทั่วไทย</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,78 +14,21 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="stylesheet" href="site.css">
 <style>
-/* Layout: Thailand map on the left (sticky on wide screens), station index on the right; hovering a row flies the map to that station. */
-.wrap { max-width: 1320px; }
-
-/* two columns on wide screens: the map stays in view while the list scrolls */
-.layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-.side { display: grid; gap: 14px; min-width: 0; }
-@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
-
-/* map inside a chart neatline (double border) */
-.map-box {
-  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); margin: 4px;
-  background: var(--panel); border: 1px solid var(--rule); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--rule);
-}
-#map { height: calc(100vh - 40px); max-height: 900px; min-height: 420px; z-index: 0; }
-@media (max-width: 900px) { .map-box { position: relative; top: 0; } #map { height: 58vh; min-height: 340px; } }
-.map-caption {
-  position: absolute; left: 66px; top: 10px; z-index: 500; max-width: calc(100% - 80px);
-  background: var(--panel); border: 1px solid var(--rule); padding: 5px 12px; font-size: .86rem; pointer-events: none;
-}
-.map-caption b { font-size: .98rem; font-weight: 600; }
-.legend {
-  position: absolute; right: 10px; bottom: 26px; z-index: 500; background: var(--panel); border: 1px solid var(--rule);
-  padding: 8px 12px; font-size: .8rem; display: grid; gap: 2px;
-}
-.legend b { font-weight: 600; }
-.legend span { display: flex; align-items: center; gap: 7px; }
-.legend i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
-@media (max-width: 560px) { .legend { display: none; } .map-caption { left: 10px; top: auto; bottom: 44px; max-width: calc(100% - 20px); } }
-
-/* controls */
-.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
-input.search { flex: 1 1 260px; font-family: var(--font-body); font-weight: 400; background: var(--panel); }
-.chips { display: flex; flex-wrap: wrap; }
-.chip {
-  font: 500 .88rem/1.4 var(--font-body); cursor: pointer; min-height: 44px; padding: 6px 14px;
-  border: 1px solid var(--field); border-left-width: 0; background: var(--panel); color: var(--ink);
-}
-.chip:first-child { border-left-width: 1px; }
-.chip:hover { background: var(--accent-soft); }
-.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.chip[aria-pressed="true"]::before { content: "✓ "; }
-.count { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
-
-/* station index: ruled rows, not cards */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 24px; border-top: 2px solid var(--rule); }
-a.stn {
-  display: grid; gap: 1px; align-content: start; text-decoration: none; color: inherit;
-  border-bottom: 1px solid var(--line); padding: 9px 8px 10px;
-}
-a.stn:hover, a.stn:focus-visible, a.stn.hot { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--mark); }
-a.stn .nm { font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+/* Layout: Thailand map on the left, station index on the right; hovering a row flies the map to that station.
+   The frame (map box, caption, legend, controls, index rows, pulse ring) is shared in site.css, "map pages". */
 a.stn .th { font-size: .82rem; color: var(--accent); font-weight: 600; }
-a.stn .ids { font: .78rem/1.6 var(--font-num); color: var(--muted); }
+a.stn .ids { font: .78rem/1.6 var(--font-num); }
 a.stn .q { display: flex; align-items: center; gap: 8px; font-size: .8rem; color: var(--muted); }
 a.stn .q .bar { flex: 0 0 64px; height: 5px; background: var(--grid); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
 a.stn .q .bar i { display: block; height: 100%; }
 a.stn.none .nm, a.stn.none .ids { color: var(--muted); font-weight: 500; }
-.empty { padding: 18px 2px; }
-.notes { font-size: .86rem; color: var(--muted); display: grid; gap: 4px; }
-.notes p { max-width: 90ch; }
-
-/* map markers */
-.leaflet-tooltip.stn-tip { font: 600 .82rem var(--font-body); padding: 3px 9px; border-radius: 0; border: 1px solid #13232a; box-shadow: none; color: #13232a; }
-@keyframes pulse { 0% { stroke-opacity: .9; stroke-width: 2; } 100% { stroke-opacity: 0; stroke-width: 22; } }
-.pulse { animation: pulse 1.4s ease-out infinite; }
-@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
 </style>
 <link rel="stylesheet" href="fx.css">
 <script src="fx.js" defer></script>
 </head>
 <body>
-<div class="wrap">
+<a class="skip" href="#content">ข้ามไปที่เนื้อหา</a>
+<div class="wrap maps">
   <nav class="site" aria-label="เมนูเว็บไซต์">
     <span class="brand">เครื่องมืองานวิศวกรรม</span>
     <a href="./">หน้าแรก</a>
@@ -95,10 +40,11 @@ a.stn.none .nm, a.stn.none .ids { color: var(--muted); font-weight: 500; }
     <a href="boq.html">BOQ</a>
   </nav>
 
-  <header class="page">
+  <main class="contents">
+  <header id="content" tabindex="-1" class="page">
     <span class="tag">Meteostat hourly — METAR · GHCNh · ISD Lite</span>
-    <h1>สถานีตรวจอากาศทั่วไทย</h1>
-    <p class="sub">ทุกสถานีในประเทศไทยที่มีใน Meteostat ชี้ที่ชื่อสถานีเพื่อดูตำแหน่งบนแผนที่ กดเพื่อเลือกช่วงวันที่และดูลม อุณหภูมิ ความชื้น ความกดอากาศ และฝนรายชั่วโมง</p>
+    <h1>สถานีลมทั่วไทย</h1>
+    <p class="sub">ทุกสถานีตรวจอากาศในประเทศไทยที่มีใน Meteostat พร้อมลม อุณหภูมิ ความชื้น ความกดอากาศ และฝนรายชั่วโมง</p>
   </header>
 
   <div class="layout">
@@ -123,6 +69,7 @@ a.stn.none .nm, a.stn.none .ids { color: var(--muted); font-weight: 500; }
       <button class="chip" type="button" data-f="good" aria-pressed="false">ครบ ≥ 90%</button>
     </div>
     <span class="count" id="count"></span>
+    <p class="hint">ชี้ที่ชื่อสถานีเพื่อดูตำแหน่งบนแผนที่ กดเพื่อเลือกช่วงวันที่และดูข้อมูลรายชั่วโมง</p>
   </div>
 
   <section class="grid" id="grid" aria-label="รายชื่อสถานี"><p class="empty">กำลังโหลดรายชื่อสถานี…</p></section>
@@ -133,6 +80,8 @@ a.stn.none .nm, a.stn.none .ids { color: var(--muted); font-weight: 500; }
     <p>รายชื่อและพิกัดจาก <a href="https://meteostat.net" target="_blank" rel="noopener">Meteostat</a> (CC BY-NC 4.0) · แผนที่ © ผู้ร่วมสร้าง OpenStreetMap · สถานีเรียงจากเหนือลงใต้</p>
     <p>ร้อยละลมวัดจริงนับจากค่าความเร็วลมที่มาจาก METAR, GHCNh หรือ ISD Lite ใน 90 วันก่อน <span id="checked">–</span> ไม่นับค่าที่ Meteostat เติมจากแบบจำลอง (MET Norway, DWD MOSMIX)</p>
   </div>
+
+  </main>
 
   <footer class="site"><p>คำนวณในเบราว์เซอร์ของคุณ ใช้ประกอบการทำงาน ควรตรวจกับข้อมูลต้นฉบับก่อนใช้ในงานที่ต้องรับรอง</p><p><a href="./">หน้าแรก</a></p></footer>
 </div>
@@ -228,6 +177,7 @@ a.stn.none .nm, a.stn.none .ids { color: var(--muted); font-weight: 500; }
       m.on("mouseover", () => { const el = document.querySelector(`a.stn[data-id="${CSS.escape(st.id)}"]`); if (el) el.classList.add("hot"); });
       m.on("mouseout", () => { const el = document.querySelector(`a.stn[data-id="${CSS.escape(st.id)}"]`); if (el) el.classList.remove("hot"); });
       m.on("click", () => { location.href = "airport.html?wmo=" + encodeURIComponent(st.id); });
+      m.getElement()?.setAttribute("tabindex", "-1"); // keyboard users use the list, not 125 markers
       markers.set(st.id, m);
     });
     render();

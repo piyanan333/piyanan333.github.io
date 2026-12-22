@@ -1,7 +1,9 @@
 /* Shared look for every page: tokens, type, header strip, sheets, buttons, fields, tables, footer.
    Direction: a survey / chart sheet. Buff paper, ink rules, square corners, mono tabular figures.
    Colour carries meaning only: teal = action and measured data, magenta = position / focus mark,
-   amber = caution. Page layout stays in each page's own <style>. */
+   amber = caution. Page layout stays in each page's own <style>; the map-page frame (map + index) is shared below.
+   Tokens: colours are semantic (what the colour means, not its hue) and have a light and a dark value each;
+   --space-* and --dur are the shared spacing steps and hover timing. */
 
 :root {
   --bg: #f4f1e9;          /* chart paper */
@@ -27,6 +29,10 @@
   --z47: #cfe4e4; --z48: #e6dfc6;
   --font-body: "IBM Plex Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
   --font-num: "IBM Plex Mono", Consolas, "Courier New", monospace;
+  /* spacing steps (px): 4 8 12 16 24 32 48; hover / press timing */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --dur: 120ms;
+  color-scheme: light;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -55,6 +61,10 @@
 
 /* ---- base */
 * { box-sizing: border-box; }
+/* anchors and scrollIntoView stop clear of the top edge; a page with a sticky bar sets a larger value */
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+a, button, input, select, textarea, summary, label { touch-action: manipulation; }
+a, button, summary, label { -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent); }
 [hidden] { display: none !important; }
 img { max-width: 100%; }
 body {
@@ -77,6 +87,21 @@ a:hover { text-decoration-thickness: 2px; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .empty, .loading { color: var(--muted); }
 :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+[tabindex="-1"]:focus { outline: none; }   /* skip-link target: a heading block, not a control */
+main.contents { display: contents; }       /* landmark only: the page keeps the .wrap grid */
+
+/* skip link: first stop for the Tab key, hidden until focused */
+.skip {
+  position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: -200px; z-index: 2000;
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px;
+  background: var(--ink); color: var(--bg); font-weight: 600; text-decoration: none;
+}
+.skip:focus { top: calc(env(safe-area-inset-top, 0px) + 8px); }
+
+/* hover and press answer within a frame (colour only); everything stays still under reduced motion (rule at the end) */
+nav.site a, .btn, .chip, a.stn, details summary, .leaflet-bar a {
+  transition: background-color var(--dur) ease-out, color var(--dur) ease-out, border-color var(--dur) ease-out, box-shadow var(--dur) ease-out;
+}
 
 /* Latin-only reference line above a page title (datum, zone, units). Never put Thai in it: it is letter-spaced. */
 .tag { display: block; font: 500 .76rem/1.6 var(--font-num); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -103,13 +128,13 @@ nav.site a:focus-visible { outline-offset: -4px; }
   nav.site a { flex: 1 1 auto; padding: 0 12px; }
   nav.site a:first-of-type { border-left: 0; }
 }
+/* phones: links keep their natural width and never break inside a word; rows fill out (4 + 3 at 360 px),
+   and the hairlines between them are the 1px gap showing the --line colour behind */
 @media (max-width: 640px) {
-  nav.site { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  nav.site { gap: 1px; background: var(--line); }
   nav.site .brand { display: none; }
-  nav.site a { padding: 4px 4px; font-size: .86rem; text-align: center; border-left: 1px solid var(--line); border-top: 1px solid var(--line); }
-  nav.site a:nth-of-type(-n+4) { border-top: 0; }
-  nav.site a:nth-of-type(4n+1) { border-left: 0; }
-  nav.site a:last-child { grid-column: span 2; }
+  nav.site a { flex: 1 1 auto; padding: 4px 10px; font-size: .86rem; white-space: nowrap; border-left: 0; background: var(--bg); }
+  nav.site a[aria-current="page"] { background: var(--ink); }
 }
 
 header.page { display: grid; gap: 4px; }
@@ -214,16 +239,91 @@ footer.site {
 }
 footer.site p { max-width: 80ch; }
 
-/* ---- maps: tone the base map down so the station marks carry the colour */
+/* ---- map pages (wind, tide, benchmark, bathy): <div class="wrap maps">, the map in a chart neatline on the left
+   (sticky on wide screens), the index on the right. Generic names are scoped with :where(.maps), so a page's own
+   rule of the same name still wins and other pages (airport legend, home notes) are not touched. */
+.wrap.maps { max-width: 1320px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.side { display: grid; gap: 14px; min-width: 0; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+.map-box {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); margin: 4px;
+  background: var(--panel); border: 1px solid var(--rule); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--rule);
+}
+#map { height: calc(100vh - 40px); max-height: 900px; min-height: 420px; z-index: 0; }
+@media (max-width: 900px) { .map-box { position: relative; top: 0; } #map { height: 58vh; min-height: 340px; } }
+.map-caption {
+  position: absolute; left: 66px; top: 10px; z-index: 500; max-width: calc(100% - 80px);
+  background: var(--panel); border: 1px solid var(--rule); padding: 5px 12px; font-size: .86rem; pointer-events: none;
+}
+.map-caption b { font-size: .98rem; font-weight: 600; }
+:where(.map-box) .legend {
+  position: absolute; right: 10px; bottom: 26px; z-index: 500; background: var(--panel); border: 1px solid var(--rule);
+  padding: 8px 12px; font-size: .8rem; display: grid; gap: 2px;
+}
+:where(.map-box) .legend b { font-weight: 600; }
+:where(.map-box) .legend span { display: flex; align-items: center; gap: 7px; }
+:where(.map-box) .legend i, .dot {
+  width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex: none;
+  border: 2px solid var(--panel); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent);
+}
+@media (max-width: 560px) {
+  :where(.map-box) .legend { display: none; }
+  .map-caption { left: 10px; top: auto; bottom: 44px; max-width: calc(100% - 20px); }
+}
+
+/* search, filters and count above the index */
+:where(.maps) .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+:where(.maps) input.search { flex: 1 1 260px; min-width: 0; font-family: var(--font-body); font-weight: 400; background: var(--panel); }
+:where(.maps) .count { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+:where(.maps) .controls .hint { flex: 1 0 100%; }
+
+/* the index: ruled rows, not cards; hover = magenta mark, the chosen row = ink mark */
+:where(.maps) .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 24px; border-top: 2px solid var(--rule); }
+a.stn {
+  display: grid; gap: 1px; align-content: start; text-decoration: none; color: inherit; min-height: 44px;
+  border-bottom: 1px solid var(--line); padding: 9px 8px 10px;
+}
+a.stn:hover, a.stn:focus-visible, a.stn.hot { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--mark); }
+a.stn[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--ink); }
+a.stn .nm { font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+a.stn .ids { font-size: .8rem; line-height: 1.6; color: var(--muted); }
+:where(.maps) .grid > .empty { padding: 18px 2px; }
+:where(.maps) .notes { font-size: .86rem; color: var(--muted); display: grid; gap: 4px; }
+:where(.maps) .notes p { max-width: 90ch; }
+
+/* map marks: the pulse ring around the chosen station */
+@keyframes pulse { 0% { stroke-opacity: .9; stroke-width: 2; } 100% { stroke-opacity: 0; stroke-width: 22; } }
+.pulse { animation: pulse 1.4s ease-out infinite; }
+
+/* ---- Leaflet: tone the base map down so the station marks carry the colour; controls, tooltips and the
+   attribution take the page tokens, so they turn dark with the page instead of staying white */
 .leaflet-container { font-family: var(--font-body); background: var(--grid); }
 .leaflet-tile-pane { filter: grayscale(.75) sepia(.12) contrast(.96); }
-.leaflet-bar, .leaflet-touch .leaflet-bar { border: 1px solid #13232a; border-radius: 0; box-shadow: none; }
+.leaflet-bar, .leaflet-touch .leaflet-bar { border: 1px solid var(--rule); border-radius: 0; box-shadow: none; }
 .leaflet-bar a, .leaflet-bar a:first-child, .leaflet-bar a:last-child { border-radius: 0; }
+.leaflet-bar a { background: var(--panel); color: var(--ink); border-bottom-color: var(--line); }
+.leaflet-bar a:hover, .leaflet-bar a:focus-visible { background: var(--accent-soft); color: var(--ink); }
+.leaflet-bar a.leaflet-disabled { background: var(--panel); color: var(--muted); }
 .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
-.leaflet-control-scale-line { font-family: var(--font-num); border-radius: 0; }
+.leaflet-control-scale-line { font-family: var(--font-num); border-radius: 0; background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--ink); border-color: var(--rule); }
+.leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--muted); }
+.leaflet-container .leaflet-control-attribution a { color: var(--accent); }
+.leaflet-tooltip.stn-tip, .leaflet-tooltip.dep-tip {
+  font: 600 .82rem var(--font-body); padding: 3px 9px; border-radius: 0; box-shadow: none;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--rule);
+}
+.leaflet-tooltip-top.stn-tip::before { border-top-color: var(--rule); }
+.leaflet-tooltip-bottom.stn-tip::before { border-bottom-color: var(--rule); }
+.leaflet-tooltip-left.stn-tip::before { border-left-color: var(--rule); }
+.leaflet-tooltip-right.stn-tip::before { border-right-color: var(--rule); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(.8) brightness(.9) contrast(.86); }
 }
 :root[data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(.8) brightness(.9) contrast(.86); }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  .pulse { animation: none; }
+}

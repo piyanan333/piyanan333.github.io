@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d171a" media="(prefers-color-scheme: dark)">
 <meta name="description" content="สถานีวัดระดับน้ำทะเลและน้ำขึ้นน้ำลงทั่วประเทศไทยบนแผนที่ พร้อมค่าระดับน้ำล่าสุด กราฟย้อนหลัง ลิงก์ไปยังคลังข้อมูล และระดับอ้างอิงของทุกค่า">
 <title>สถานีวัดระดับน้ำทะเล</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,56 +14,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="stylesheet" href="site.css">
 <style>
-/* Layout: Thailand map on the left (sticky on wide screens), station index on the right, then one full-width sheet for the chosen station
-   (facts → figures → chart → downloads), then datum and source sheets. */
-.wrap { max-width: 1320px; }
-.layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-.side { display: grid; gap: 14px; min-width: 0; }
-@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
-
-/* map inside a chart neatline (double border) */
-.map-box {
-  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); margin: 4px;
-  background: var(--panel); border: 1px solid var(--rule); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--rule);
-}
-#map { height: calc(100vh - 40px); max-height: 900px; min-height: 420px; z-index: 0; }
-@media (max-width: 900px) { .map-box { position: relative; top: 0; } #map { height: 58vh; min-height: 340px; } }
-.map-caption {
-  position: absolute; left: 66px; top: 10px; z-index: 500; max-width: calc(100% - 80px);
-  background: var(--panel); border: 1px solid var(--rule); padding: 5px 12px; font-size: .86rem; pointer-events: none;
-}
-.map-caption b { font-size: .98rem; font-weight: 600; }
-.legend {
-  position: absolute; right: 10px; bottom: 26px; z-index: 500; background: var(--panel); border: 1px solid var(--rule);
-  padding: 8px 12px; font-size: .8rem; display: grid; gap: 2px;
-}
-.legend b { font-weight: 600; }
-.legend span { display: flex; align-items: center; gap: 7px; }
-.legend i, .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); flex: none; }
-@media (max-width: 560px) { .legend { display: none; } .map-caption { left: 10px; top: auto; bottom: 44px; max-width: calc(100% - 20px); } }
-
-/* controls */
-.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
-input.search { flex: 1 1 260px; min-width: 0; font-family: var(--font-body); font-weight: 400; background: var(--panel); }
-.count { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
-
-/* station index: ruled rows, not cards */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 24px; border-top: 2px solid var(--rule); }
+/* Layout: Thailand map on the left, station index on the right (frame shared in site.css, "map pages"), then one
+   full-width sheet for the chosen station (facts, figures, chart, downloads), then datum and source sheets. */
 .grp { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 14px 2px 6px; font-size: .9rem; font-weight: 600; border-bottom: 1px solid var(--rule); }
 .grp small { font-weight: 400; color: var(--muted); font-size: .82rem; }
 @media (max-width: 560px) { .grp { flex-wrap: wrap; row-gap: 0; } .grp small { flex: 1 0 100%; padding-left: 19px; } }
-a.stn {
-  display: grid; gap: 1px; align-content: start; text-decoration: none; color: inherit; min-height: 44px;
-  border-bottom: 1px solid var(--line); padding: 9px 8px 10px;
-}
-a.stn:hover, a.stn:focus-visible, a.stn.hot { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--mark); }
-a.stn[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--ink); }
-a.stn .nm { font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
-a.stn .ids { font-size: .8rem; color: var(--muted); }
 a.stn .q { font-size: .82rem; color: var(--muted); overflow-wrap: anywhere; }
 a.stn .q b { font: 500 .95rem/1.5 var(--font-num); color: var(--accent); font-variant-numeric: tabular-nums; }
 a.stn .q.stale b { color: var(--warn); }
-.empty { padding: 18px 2px; }
 
 /* station sheet */
 #detail { scroll-margin-top: 12px; }
@@ -92,21 +52,15 @@ a.stn .q.stale b { color: var(--warn); }
 .scroll-x { overflow-x: auto; }
 table.src td, table.src th { white-space: normal; text-align: left; font-family: var(--font-body); min-width: 130px; }
 table.src th { position: static; }
-.notes { font-size: .86rem; color: var(--muted); display: grid; gap: 4px; }
-.notes p, .panel > p { max-width: 90ch; }
+.panel > p { max-width: 90ch; }
 ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: .93rem; max-width: 90ch; }
-
-/* map markers */
-.leaflet-tooltip.stn-tip { font: 600 .82rem var(--font-body); padding: 3px 9px; border-radius: 0; border: 1px solid #13232a; box-shadow: none; color: #13232a; }
-@keyframes pulse { 0% { stroke-opacity: .9; stroke-width: 2; } 100% { stroke-opacity: 0; stroke-width: 22; } }
-.pulse { animation: pulse 1.4s ease-out infinite; }
-@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
 </style>
 <link rel="stylesheet" href="fx.css">
 <script src="fx.js" defer></script>
 </head>
 <body>
-<div class="wrap">
+<a class="skip" href="#content">ข้ามไปที่เนื้อหา</a>
+<div class="wrap maps">
   <nav class="site" aria-label="เมนูเว็บไซต์">
     <span class="brand">เครื่องมืองานวิศวกรรม</span>
     <a href="./">หน้าแรก</a>
@@ -118,10 +72,11 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: .
     <a href="boq.html">BOQ</a>
   </nav>
 
-  <header class="page">
+  <main class="contents">
+  <header id="content" tabindex="-1" class="page">
     <span class="tag">Water level — datum stated per station · station list as of <b id="tag-date">–</b></span>
     <h1>สถานีวัดระดับน้ำทะเล</h1>
-    <p class="sub">สถานีวัดระดับน้ำทะเลและน้ำขึ้นน้ำลงของไทยจาก 4 แหล่ง ชี้ที่ชื่อสถานีเพื่อดูตำแหน่งบนแผนที่ กดเพื่อดูค่าล่าสุด กราฟ หรือลิงก์ไปยังคลังข้อมูล ทุกค่าระบุระดับอ้างอิงกำกับไว้ ค่าจากต่างแหล่งใช้ระดับอ้างอิงต่างกัน ห้ามนำมาเทียบกันโดยตรง</p>
+    <p class="sub">สถานีวัดระดับน้ำทะเลและน้ำขึ้นน้ำลงของไทยจาก 4 แหล่ง ทุกค่าระบุระดับอ้างอิงกำกับไว้ ค่าจากต่างแหล่งใช้ระดับอ้างอิงต่างกัน ห้ามนำมาเทียบกันโดยตรง</p>
   </header>
 
   <div class="layout">
@@ -146,6 +101,7 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: .
       <button class="chip" type="button" data-f="link" aria-pressed="false">ลิงก์</button>
     </div>
     <span class="count" id="count"></span>
+    <p class="hint">ชี้ที่ชื่อสถานีเพื่อดูตำแหน่งบนแผนที่ กดเพื่อดูค่าล่าสุด กราฟ หรือลิงก์ไปยังคลังข้อมูล</p>
   </div>
 
   <section class="grid" id="grid" aria-label="รายชื่อสถานี"><p class="empty">กำลังโหลดรายชื่อสถานี…</p></section>
@@ -210,6 +166,8 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: .
     <p>สถานีกลุ่ม “ค่าสด” เป็นสถานีโทรมาตรเฝ้าระวังน้ำที่ปากแม่น้ำและปากคลอง ไม่ใช่สถานีวัดน้ำทะเลมาตรฐาน ระดับน้ำมีผลของน้ำจากแม่น้ำรวมอยู่ด้วย และเป็นค่าดิบที่ยังไม่ผ่านการตรวจคุณภาพ</p>
     <p>ระบบ <a href="https://www.ioc-sealevelmonitoring.org/map.php" target="_blank" rel="noopener">IOC Sea Level Station Monitoring</a> ไม่มีสถานีชายฝั่งของไทยที่ส่งข้อมูลอยู่ในวันที่ตรวจ จึงไม่ได้นำมาแสดง</p>
   </div>
+
+  </main>
 
   <footer class="site"><p>ใช้ประกอบการทำงาน ควรตรวจกับข้อมูลต้นฉบับและเจ้าของสถานีก่อนใช้ในงานที่ต้องรับรอง ห้ามใช้เพื่อการเดินเรือ</p><p><a href="./">หน้าแรก</a></p></footer>
 </div>
@@ -735,6 +693,7 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: .
       m.on("mouseover", () => { const e = row(); if (e) e.classList.add("hot"); });
       m.on("mouseout", () => { const e = row(); if (e) e.classList.remove("hot"); });
       m.on("click", () => { if (SEL === st.id) select(st.id, true); else location.hash = "s=" + encodeURIComponent(st.id); });
+      m.getElement()?.setAttribute("tabindex", "-1"); // keyboard users use the list, not every marker
       markers.set(st.id, m);
     });
     loadLive();

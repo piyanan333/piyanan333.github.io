@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d171a" media="(prefers-color-scheme: dark)">
 <meta name="description" content="แปลงพิกัด UTM โซน 47/48 ระหว่าง Indian 1975 กับ WGS84">
-<title>แปลงพิกัด Indian 1975</title>
+<title>แปลงพิกัด Indian 1975 ↔ WGS84</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
@@ -88,6 +90,7 @@ details p { margin-block: 10px 16px; max-width: 72ch; color: var(--muted); }
 <script src="fx.js" defer></script>
 </head>
 <body>
+<a class="skip" href="#content">ข้ามไปที่เนื้อหา</a>
 <div class="wrap">
   <nav class="site" aria-label="เมนูเว็บไซต์">
     <span class="brand">เครื่องมืองานวิศวกรรม</span>
@@ -100,7 +103,8 @@ details p { margin-block: 10px 16px; max-width: 72ch; color: var(--muted); }
     <a href="boq.html">BOQ</a>
   </nav>
 
-  <header class="page">
+  <main class="contents">
+  <header id="content" tabindex="-1" class="page">
     <span class="tag">UTM 47N / 48N — Everest 1830 ↔ WGS84</span>
     <h1>แปลงพิกัด Indian 1975 ↔ WGS84</h1>
     <p class="sub">ใช้กับพิกัด UTM ในประเทศไทย เช่น ค่าจากใบรายการคำนวณของกรมที่ดิน (Indian 1975) กับค่าจาก GPS หรือแบบ DWG (WGS84) คำนวณในเครื่องของคุณ พิกัดที่กรอกไม่ถูกส่งไปที่ไหน</p>
@@ -203,6 +207,8 @@ details p { margin-block: 10px 16px; max-width: 72ch; color: var(--muted); }
     </ol>
     <p>ผลตรงกับไลบรารี pyproj ไม่เกิน 0.1 มม. ไม่คิดความสูง ซึ่งมีผลต่อค่าทางราบน้อยกว่า 1 มม. ค่าที่ได้ขึ้นกับชุดพารามิเตอร์ ถ้าแบบหรือเอกสารใช้ชุดอื่น ผลอาจต่างกันระดับเซนติเมตรถึงเมตร</p>
   </details>
+
+  </main>
 
   <footer class="site"><p>คำนวณในเบราว์เซอร์ของคุณ ใช้ประกอบการทำงาน ควรตรวจกับข้อมูลต้นฉบับก่อนใช้ในงานที่ต้องรับรอง</p><p><a href="./">หน้าแรก</a></p></footer>
 </div>

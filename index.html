@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d171a" media="(prefers-color-scheme: dark)">
 <meta name="description" content="เครื่องมือออนไลน์สำหรับงานสำรวจและวิศวกรรม: แปลงพิกัด Indian 1975 กับ WGS84 ข้อมูลลม สถานีวัดระดับน้ำทะเล หมุดระดับ ความลึกทะเล และเครื่องมือ BOQ">
 <title>เครื่องมืองานวิศวกรรม</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -62,6 +64,7 @@ a.tool figcaption { font-size: .8rem; color: var(--muted); line-height: 1.6; }
 <link rel="stylesheet" href="fx.css">
 </head>
 <body>
+<a class="skip" href="#content">ข้ามไปที่เนื้อหา</a>
 <div class="wrap">
   <nav class="site" aria-label="เมนูเว็บไซต์">
     <span class="brand">เครื่องมืองานวิศวกรรม</span>
@@ -74,7 +77,8 @@ a.tool figcaption { font-size: .8rem; color: var(--muted); line-height: 1.6; }
     <a href="boq.html">BOQ</a>
   </nav>
 
-  <header class="page hero">
+  <main class="contents">
+  <header id="content" tabindex="-1" class="page hero">
     <div>
       <span class="tag">UTM 47N · 48N — WGS84 — Indian 1975</span>
       <h1>เครื่องมืองานวิศวกรรม</h1>
@@ -181,7 +185,7 @@ a.tool figcaption { font-size: .8rem; color: var(--muted); line-height: 1.6; }
     <a class="tool" href="benchmark.html">
       <span class="no" aria-hidden="true">04</span>
       <div class="body">
-        <h2>หมุดระดับอ้างอิงระดับทะเลปานกลาง</h2>
+        <h2>หมุดระดับชายฝั่งอ่าวไทย</h2>
         <p>หมุดหลักฐานที่มีค่าระดับเหนือระดับทะเลปานกลาง จากชุดข้อมูลเปิดของกรมทรัพยากรธรณี</p>
         <ul>
           <li>85 หมุดใน 7 จังหวัดชายฝั่งอ่าวไทย ยังไม่ครอบคลุมทั้งประเทศ</li>
@@ -241,7 +245,7 @@ a.tool figcaption { font-size: .8rem; color: var(--muted); line-height: 1.6; }
     <a class="tool" href="boq.html">
       <span class="no" aria-hidden="true">06</span>
       <div class="body">
-        <h2>เครื่องมือ BOQ และราคากลาง</h2>
+        <h2>เครื่องมือ BOQ / ราคากลาง</h2>
         <p>ตัวช่วยคำนวณตามหลักเกณฑ์ราคากลางงานก่อสร้างของกรมบัญชีกลาง พ.ศ. 2569</p>
         <ul>
           <li>Factor F ตาม ว 481 ครบ 48 ตาราง พร้อมเทียบบัญญัติไตรยางศ์</li>
@@ -282,6 +286,8 @@ a.tool figcaption { font-size: .8rem; color: var(--muted); line-height: 1.6; }
     <p><b>ข้อมูลของคุณอยู่ในเครื่องคุณ</b> การแปลงพิกัดและเครื่องมือ BOQ คำนวณในเบราว์เซอร์ ค่าที่กรอกไม่ถูกส่งไปที่เซิร์ฟเวอร์ใด ส่วนหน้าที่ดึงข้อมูลสดจะส่งคำขอไปยังแหล่งข้อมูลโดยตรง: รหัสสถานีและช่วงวันที่ไปยัง Meteostat และ Thaiwater และพิกัดจุดที่อ่านความลึกไปยัง NOAA</p>
     <p><b>ใช้ประกอบการทำงานเท่านั้น</b> ผลลัพธ์ควรตรวจสอบกับข้อมูลต้นฉบับหรือผู้เชี่ยวชาญก่อนนำไปใช้ในงานที่ต้องรับรอง</p>
   </section>
+
+  </main>
 
   <footer class="site"><p>อัปเดตล่าสุด 2 ธ.ค. 2569 · แหล่งข้อมูลและสัญญาอนุญาตของแต่ละเครื่องมือระบุไว้ในหน้านั้น · ข้อมูลลมจาก <a href="https://meteostat.net" target="_blank" rel="noopener">Meteostat</a> (CC BY-NC 4.0) และ <a href="https://oscar.wmo.int/surface/" target="_blank" rel="noopener">WMO OSCAR</a></p></footer>
 </div>

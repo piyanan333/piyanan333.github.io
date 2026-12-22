@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d171a" media="(prefers-color-scheme: dark)">
 <meta name="description" content="คำนวณ Factor F ตามหนังสือกรมบัญชีกลาง ว 481 (26 มิ.ย. 2569) และตัวช่วยถอดปริมาณงานตามหลักเกณฑ์ราคากลางงานก่อสร้าง 2569">
 <title>เครื่องมือ BOQ / ราคากลาง</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +15,8 @@
 /* Layout: estimate sheet. Part 1 = Factor F (left: conditions to fill in, right: result sheet, table used below).
    Part 2 = take-off helpers, one sheet per rule: inputs, result, then the rule and its clause. */
 .wrap { max-width: 1080px; }
+/* a field reached by Tab or a link stops above the sticky total bar at the foot of the screen */
+html { scroll-padding-bottom: 72px; }
 
 .part { display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
 .part .no { font: 500 .85rem/1.6 var(--font-num); border: 1px solid var(--rule); min-width: 1.7rem; text-align: center; flex: none; }
@@ -122,6 +126,7 @@ caption { caption-side: top; text-align: left; font-size: .88rem; color: var(--m
 <script src="fx.js" defer></script>
 </head>
 <body>
+<a class="skip" href="#content">ข้ามไปที่เนื้อหา</a>
 <div class="wrap">
   <nav class="site" aria-label="เมนูเว็บไซต์">
     <span class="brand">เครื่องมืองานวิศวกรรม</span>
@@ -134,7 +139,8 @@ caption { caption-side: top; text-align: left; font-size: .88rem; color: var(--m
     <a href="boq.html" aria-current="page">BOQ</a>
   </nav>
 
-  <header class="page">
+  <main class="contents">
+  <header id="content" tabindex="-1" class="page">
     <span class="tag">CGD 2569 — Factor F (W 481, 26 Jun 2026) — Quantity take-off</span>
     <h1>เครื่องมือ BOQ / ราคากลาง</h1>
     <p class="sub">หาค่า Factor F จากตารางของกรมบัญชีกลาง และช่วยถอดปริมาณงานตามหลักเกณฑ์การคำนวณราคากลางงานก่อสร้าง พ.ศ. 2569 คำนวณในเครื่องของคุณ ตัวเลขที่กรอกไม่ถูกส่งไปที่ไหน</p>
@@ -463,6 +469,8 @@ F3	2.00	2.00	2.50	2</textarea>
       <li>หน้านี้ไม่มีราคาวัสดุ ค่าแรง หรือบัญชีราคาต่อหน่วย ไม่คำนวณกรณีเงินกู้ผสมเงินงบประมาณ และไม่ได้ระบุรายชื่อจังหวัดฝนตกชุก</li>
     </ul>
   </details>
+
+  </main>
 
   <footer class="site"><p>คำนวณในเบราว์เซอร์ของคุณ เป็นตัวช่วยประกอบการทำงาน ไม่ใช่ราคากลางที่รับรองแล้ว ให้ถือตามประกาศและหนังสือเวียนของกรมบัญชีกลางฉบับจริง</p><p><a href="./">หน้าแรก</a></p></footer>
 </div>

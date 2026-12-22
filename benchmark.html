@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d171a" media="(prefers-color-scheme: dark)">
 <meta name="description" content="หมุดระดับชายฝั่งอ่าวไทยของกรมทรัพยากรธรณี 85 หมุดใน 7 จังหวัด พร้อมค่าระดับเหนือระดับน้ำทะเลปานกลางตามที่เผยแพร่ พิกัด UTM และที่มาของข้อมูล ไม่ใช่โครงข่ายหมุดระดับทั้งประเทศ">
 <title>หมุดระดับชายฝั่งอ่าวไทย (กรมทรัพยากรธรณี)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,41 +14,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="stylesheet" href="site.css">
 <style>
-/* Layout: Thailand map on the left (sticky on wide screens), benchmark sheet + index on the right.
+/* Layout: Thailand map on the left, benchmark sheet + index on the right (frame shared in site.css, "map pages").
    Hovering a row flies the map to that mark; pressing it pins the mark and opens its sheet. */
-.wrap { max-width: 1320px; }
-
-.layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-.side { display: grid; gap: 14px; min-width: 0; }
-@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
-
-/* map inside a chart neatline (double border) */
-.map-box {
-  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); margin: 4px;
-  background: var(--panel); border: 1px solid var(--rule); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--rule);
-}
-#map { height: calc(100vh - 40px); max-height: 900px; min-height: 420px; z-index: 0; }
-@media (max-width: 900px) { .map-box { position: relative; top: 0; } #map { height: 58vh; min-height: 340px; } }
-.map-caption {
-  position: absolute; left: 66px; top: 10px; z-index: 500; max-width: calc(100% - 80px);
-  background: var(--panel); border: 1px solid var(--rule); padding: 5px 12px; font-size: .86rem; pointer-events: none;
-}
-.map-caption b { font-size: .98rem; font-weight: 600; }
-.legend {
-  position: absolute; right: 10px; bottom: 26px; z-index: 500; background: var(--panel); border: 1px solid var(--rule);
-  padding: 8px 12px; font-size: .8rem; display: grid; gap: 2px;
-}
-.legend b { font-weight: 600; }
-.legend span { display: flex; align-items: center; gap: 7px; }
-.legend i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
-.legend i.sq { border-radius: 0; transform: rotate(45deg) scale(.85); background: #13232a; }
-@media (max-width: 560px) { .legend { display: none; } .map-caption { left: 10px; top: auto; bottom: 44px; max-width: calc(100% - 20px); } }
-
-/* controls */
-.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
-input.search { flex: 1 1 260px; min-width: 0; font-family: var(--font-body); font-weight: 400; background: var(--panel); }
+:where(.map-box) .legend i.sq { border-radius: 0; transform: rotate(45deg) scale(.85); background: var(--ink); }
 select.pick { font-size: .92rem; background: var(--panel); }
-.count { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
 
 /* benchmark sheet */
 .sheet-head { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; justify-content: space-between; }
@@ -59,22 +30,14 @@ select.pick { font-size: .92rem; background: var(--panel); }
 dl.facts dd.num { font-size: .9rem; }
 dl.facts dd .hint { font-family: var(--font-body); }
 
-/* index: ruled rows, not cards */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 24px; border-top: 2px solid var(--rule); }
-a.stn {
-  display: grid; gap: 1px; align-content: start; text-decoration: none; color: inherit; min-height: 44px;
-  border-bottom: 1px solid var(--line); padding: 9px 8px 10px;
-}
-a.stn:hover, a.stn:focus-visible, a.stn.hot { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--mark); }
-a.stn[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--mark); }
+/* index rows: the pinned mark keeps the magenta position mark */
+a.stn[aria-current="true"] { box-shadow: inset 3px 0 0 var(--mark); }
 a.stn .top { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
-a.stn .nm { font: 500 .98rem/1.5 var(--font-num); overflow-wrap: anywhere; }
+a.stn .nm { font: 500 .98rem/1.5 var(--font-num); }
 a.stn .h { font: 500 .95rem/1.5 var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
 a.stn .h.none { color: var(--warn); font-family: var(--font-body); font-size: .82rem; }
 a.stn .own { font-size: .82rem; color: var(--accent); font-weight: 600; }
 a.stn .own.unk { color: var(--warn); }
-a.stn .ids { font-size: .8rem; line-height: 1.6; color: var(--muted); }
-.empty { padding: 18px 2px; }
 
 /* reference */
 .ref { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 20px; }
@@ -84,21 +47,16 @@ a.stn .ids { font-size: .8rem; line-height: 1.6; color: var(--muted); }
 .wide { grid-column: 1 / -1; }
 .tbl { overflow-x: auto; }
 .tbl td.l, .tbl td:first-child { font-family: var(--font-body); white-space: normal; min-width: 150px; }
-.notes { font-size: .86rem; color: var(--muted); display: grid; gap: 4px; }
-.notes p { max-width: 90ch; }
 
-/* map markers */
-.leaflet-tooltip.stn-tip { font: 600 .82rem var(--font-body); padding: 3px 9px; border-radius: 0; border: 1px solid #13232a; box-shadow: none; color: #13232a; }
-.origin-ico { width: 14px; height: 14px; background: #13232a; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.45); transform: rotate(45deg); }
-@keyframes pulse { 0% { stroke-opacity: .9; stroke-width: 2; } 100% { stroke-opacity: 0; stroke-width: 22; } }
-.pulse { animation: pulse 1.4s ease-out infinite; }
-@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+/* the tide-gauge origin of the MSL datum: an ink diamond with a paper edge, so it shows on light and dark tiles */
+.origin-ico { width: 14px; height: 14px; background: var(--ink); border: 2px solid var(--panel); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent); transform: rotate(45deg); }
 </style>
 <link rel="stylesheet" href="fx.css">
 <script src="fx.js" defer></script>
 </head>
 <body>
-<div class="wrap">
+<a class="skip" href="#content">ข้ามไปที่เนื้อหา</a>
+<div class="wrap maps">
   <nav class="site" aria-label="เมนูเว็บไซต์">
     <span class="brand">เครื่องมืองานวิศวกรรม</span>
     <a href="./">หน้าแรก</a>
@@ -110,10 +68,11 @@ a.stn .ids { font-size: .8rem; line-height: 1.6; color: var(--muted); }
     <a href="boq.html">BOQ</a>
   </nav>
 
-  <header class="page">
+  <main class="contents">
+  <header id="content" tabindex="-1" class="page">
     <span class="tag">DGPS marks · heights above MSL as published · WGS84 UTM 47N / 48N · <b>planning only</b></span>
     <h1>หมุดระดับชายฝั่งอ่าวไทย (กรมทรัพยากรธรณี)</h1>
-    <p class="sub">หมุดชุดเดียวจากข้อมูลเปิดของกรมทรัพยากรธรณี 85 หมุดใน 7 จังหวัดชายฝั่งอ่าวไทย เป็นหมุดรังวัดด้วย DGPS ที่เผยแพร่ค่าความสูงจากระดับน้ำทะเลปานกลาง (รทก.) ไม่ใช่โครงข่ายหมุดระดับของทั้งประเทศ ชี้ที่หมายเลขหมุดเพื่อดูตำแหน่งบนแผนที่ กดเพื่อดูค่าระดับ พิกัด หน่วยงานที่ทำหมุด และที่มาของข้อมูล</p>
+    <p class="sub">85 หมุดใน 7 จังหวัดชายฝั่งอ่าวไทยจากข้อมูลเปิดของกรมทรัพยากรธรณี รังวัดด้วย DGPS พร้อมค่าความสูงจากระดับน้ำทะเลปานกลาง (รทก.) ไม่ใช่โครงข่ายหมุดระดับของทั้งประเทศ</p>
   </header>
 
   <details class="notice" open><summary><b>ใช้เพื่อวางแผนงานสำรวจเท่านั้น</b></summary><p>ค่าในหน้านี้คัดลอกจากข้อมูลเปิดตามที่เผยแพร่ ไม่ใช่ค่ารับรอง งานที่ต้องอ้างอิงค่าระดับให้ใช้หนังสือรับรองค่าหมุดหลักฐานฉบับล่าสุดของหน่วยงานเจ้าของหมุด และตรวจสภาพหมุดในสนามก่อนใช้ทุกครั้ง หมุดอาจชำรุด ถูกย้าย หรือทรุดตัวหลังวันที่สำรวจ ค่าระดับที่แสดงเป็นค่าจากการรังวัด DGPS ของกรมทรัพยากรธรณี สำหรับหมุดที่หน่วยงานอื่นเป็นผู้ทำ ค่านี้อาจต่างจากค่าที่หน่วยงานนั้นเผยแพร่เอง</p></details>
@@ -147,6 +106,7 @@ a.stn .ids { font-size: .8rem; line-height: 1.6; color: var(--muted); }
       </div>
       <span class="count" id="count"></span>
       <button class="btn" type="button" id="csv" disabled>ดาวน์โหลด CSV</button>
+      <p class="hint">ชี้ที่หมายเลขหมุดเพื่อดูตำแหน่งบนแผนที่ กดเพื่อดูค่าระดับ พิกัด หน่วยงานที่ทำหมุด และที่มาของข้อมูล</p>
     </div>
 
     <section class="grid" id="grid" aria-label="รายการหมุดระดับ"><p class="empty">กำลังโหลดรายการหมุด…</p></section>
@@ -227,6 +187,8 @@ a.stn .ids { font-size: .8rem; line-height: 1.6; color: var(--muted); }
       [3] International Service for the Geoid, Thailand (TGM2017). <a href="https://www.isgeoid.polimi.it/Geoid/Asia/Thailand/thailand17_g.html" target="_blank" rel="noopener">isgeoid.polimi.it</a></p>
     </div>
   </section>
+
+  </main>
 
   <footer class="site"><p>ค่าระดับและพิกัดคัดลอกจากข้อมูลเปิดของหน่วยงานรัฐ ใช้ประกอบการวางแผน หนังสือรับรองของหน่วยงานเจ้าของหมุดเป็นค่าที่ใช้อ้างอิง</p><p><a href="./">หน้าแรก</a></p></footer>
 </div>
@@ -449,6 +411,7 @@ a.stn .ids { font-size: .8rem; line-height: 1.6; color: var(--muted); }
       mk.on("mouseover", () => { const el = rowOf(m.id); if (el) el.classList.add("hot"); });
       mk.on("mouseout", () => { const el = rowOf(m.id); if (el) el.classList.remove("hot"); });
       mk.on("click", () => pin(m.id, true));
+      mk.getElement()?.setAttribute("tabindex", "-1"); // keyboard users use the list, not every marker
       markers.set(m.id, mk);
     });
     render();

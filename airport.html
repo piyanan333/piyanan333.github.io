@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d171a" media="(prefers-color-scheme: dark)">
 <meta name="description" content="ลม อุณหภูมิ ความชื้น ความกดอากาศ และฝนรายชั่วโมงของสถานีตรวจอากาศในไทย จากข้อมูลตรวจวัดจริง ดาวน์โหลดเป็น Excel หรือ CSV ได้">
 <title>ลมสนามบิน</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -17,6 +19,8 @@
 /* Layout: station header, download strip, sticky tab bar mirroring the Excel sheets, one view per tab (figures → chart → tables → notes). */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
 .wrap { gap: 20px; }
+/* anchors and scrollIntoView stop below the sticky tab bar (46 px tabs + rule) */
+html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 64px); }
 .srcline { font-size: .85rem; color: var(--muted); margin-top: 2px; }
 .srcline a { font-weight: 500; }
 
@@ -121,6 +125,7 @@ td.miss { color: var(--muted); }
 <script src="fx.js" defer></script>
 </head>
 <body>
+<a class="skip" href="#content">ข้ามไปที่เนื้อหา</a>
 <div class="wrap" id="main">
   <nav class="site" aria-label="เมนูเว็บไซต์">
     <span class="brand">เครื่องมืองานวิศวกรรม</span>
@@ -133,7 +138,7 @@ td.miss { color: var(--muted); }
     <a href="boq.html">BOQ</a>
   </nav>
 
-  <header class="page">
+  <header id="content" tabindex="-1" class="page">
     <a class="back" href="wind.html">← เลือกสถานีอื่น</a>
     <h1 id="title">ลมสนามบิน</h1>
     <p class="sub" id="subtitle">15 ต.ค. – 20 พ.ย. 2569 · เวลาไทย (UTC+7) · ตัวเลขทุกตัวคิดจากชั่วโมงที่ตรวจวัดจริงเท่านั้น ยกเว้นแท็บฝน</p>
