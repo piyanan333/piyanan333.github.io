@@ -23,7 +23,7 @@ const S=[["G-001", "วิธีอ่านแบบชุดนี้"], ["A-0
 function go(){const h=decodeURIComponent(location.hash.slice(1)).toUpperCase(),k=ix[h],v=document.getElementById('v'),l=document.getElementById('l');
  if(k===undefined){v.style.display='none';l.style.display='';document.title='แบบก่อสร้าง R23-01';return}
  l.style.display='none';v.style.display='block';v.classList.remove('z');document.getElementById('z').textContent='ขยาย';
- document.getElementById('i').src=S[k][0]+'.webp?r=3.48';document.getElementById('i').alt=S[k][0]+' '+S[k][1];document.getElementById('t').textContent=S[k][0]+'  '+S[k][1];document.title=S[k][0]+' '+S[k][1];
+ document.getElementById('i').src=S[k][0]+'.webp?r=3.49';document.getElementById('i').alt=S[k][0]+' '+S[k][1];document.getElementById('t').textContent=S[k][0]+'  '+S[k][1];document.title=S[k][0]+' '+S[k][1];
  const p=document.getElementById('p'),n=document.getElementById('n');p.href='#'+S[(k+S.length-1)%S.length][0];n.href='#'+S[(k+1)%S.length][0];scrollTo(0,0)}
 document.getElementById('z').onclick=e=>{const v=document.getElementById('v');v.classList.toggle('z');e.target.textContent=v.classList.contains('z')?'ย่อ':'ขยาย'};
 addEventListener('hashchange',go);go();
